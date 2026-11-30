@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SignupForm } from "../../signup/signup-form";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type InvitePageProps = { params: Promise<{ token: string }> };
 

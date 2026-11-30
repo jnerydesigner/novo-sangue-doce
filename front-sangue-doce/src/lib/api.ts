@@ -494,6 +494,13 @@ export type InstitutionalPublicationPayload = {
   imageUrl: string;
 };
 
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     cache: "no-store",
@@ -508,7 +515,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   if (!response.ok) {
     const message = await response.text();
 
-    throw new Error(message || `Erro ${response.status} ao chamar a API.`);
+    throw new ApiError(response.status, message || `Erro ${response.status} ao chamar a API.`);
   }
 
   return response.json() as Promise<T>;

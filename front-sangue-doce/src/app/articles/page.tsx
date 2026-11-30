@@ -29,7 +29,6 @@ export async function generateMetadata({ searchParams }: MateriasPageProps): Pro
       url: canonicalUrl,
       type: "website",
     },
-    ...(isPaginated && { robots: { index: false, follow: true } }),
   };
 }
 

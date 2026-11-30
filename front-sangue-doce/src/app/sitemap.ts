@@ -35,12 +35,10 @@ function newestDate(items: { updatedAt: string }[]) {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const posts = await fetchAllPages((page) => api.posts.list({ page, limit: 50 }), 50).catch(
-    () => [],
-  );
-  const recipes = await fetchAllPages((page) => api.recipes.list({ page, limit: 100 }), 100).catch(
-    () => [],
-  );
+  const [posts, recipes] = await Promise.all([
+    fetchAllPages((page) => api.posts.list({ page, limit: 50 }), 50),
+    fetchAllPages((page) => api.recipes.list({ page, limit: 100 }), 100),
+  ]);
   const newestPostDate = newestDate(posts);
   const newestRecipeDate = newestDate(recipes);
 

@@ -6,7 +6,7 @@ import { ArticleCard } from "@/components/home/article-card";
 import { ArrowIcon } from "@/components/home/icons";
 import { PublicSiteHeader } from "@/components/home/public-site-header";
 import { SiteFooter } from "@/components/home/site-footer";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { mapPostToArticle } from "@/lib/posts";
 import { resolvePublicImageUrl } from "@/lib/public-image-url";
 import { SITE_NAME, SITE_URL, truncateMetaTitle } from "@/lib/seo";
@@ -19,7 +19,10 @@ type AuthorPageProps = {
 
 export async function generateMetadata({ params }: AuthorPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const author = await api.authors.getBySlug(slug).catch(() => null);
+  const author = await api.authors.getBySlug(slug).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
 
   if (!author) {
     return {};
@@ -53,7 +56,10 @@ export async function generateMetadata({ params }: AuthorPageProps): Promise<Met
 
 export default async function AuthorPage({ params }: AuthorPageProps) {
   const { slug } = await params;
-  const author = await api.authors.getBySlug(slug).catch(() => null);
+  const author = await api.authors.getBySlug(slug).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
 
   if (!author) {
     notFound();

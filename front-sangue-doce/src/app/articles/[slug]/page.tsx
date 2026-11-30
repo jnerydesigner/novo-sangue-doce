@@ -6,7 +6,7 @@ import { PublicSiteHeader } from "@/components/home/public-site-header";
 import { SiteFooter } from "@/components/home/site-footer";
 import { JsonLd } from "@/components/json-ld";
 import type { PostContentBlock } from "@/lib/api";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatPostDate, mapPostToArticle } from "@/lib/posts";
 import { resolvePublicImageUrl } from "@/lib/public-image-url";
 import {
@@ -31,7 +31,10 @@ export async function generateMetadata({
   params,
 }: ArticlePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const post = await api.posts.getBySlug(slug).catch(() => null);
+  const post = await api.posts.getBySlug(slug).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
 
   if (!post) {
     return {};
@@ -114,7 +117,10 @@ function splitContentAfterParagraphs(
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
-  const post = await api.posts.getBySlug(slug).catch(() => null);
+  const post = await api.posts.getBySlug(slug).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
 
   if (!post) {
     notFound();
