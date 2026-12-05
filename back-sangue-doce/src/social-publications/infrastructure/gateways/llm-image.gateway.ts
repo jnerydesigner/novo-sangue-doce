@@ -112,16 +112,18 @@ export class LlmImageGateway {
     title: string;
     excerpt: string;
     visualDirection: string;
+    recipe?: boolean;
+    recipeStyle?: "infographic" | "photo";
   }): Promise<GenerateSocialImageOutput> {
     this.logger.log(
       `Generating article banner via OpenAI model=${this.model} quality=${this.quality}`,
     );
 
     const prompt = [
-      "Crie um infografico editorial profissional para o banner de uma materia de saude.",
+      input.recipe ? (input.recipeStyle === "photo" ? "Crie uma fotografia culinaria editorial horizontal, realista e apetitosa do prato pronto, fiel aos ingredientes e ao preparo da receita. Sem texto, letras, logotipos ou marcas-d'agua." : "Crie um infografico culinario editorial horizontal para esta receita, com o prato e informacoes curtas fieis aos ingredientes e ao preparo informados. Mantenha todos os elementos e textos dentro de margens seguras. Nao invente quantidades ou informacoes nutricionais.") : "Crie um infografico editorial profissional para o banner de uma materia de saude.",
       "Siga a direcao de arte abaixo, que foi produzida depois da analise do conteudo completo.",
       "Nao substitua o tema por imagens genericas de saude e nao acrescente informacoes que nao estejam no briefing.",
-      "Textos literais entre aspas devem ser reproduzidos em portugues com a grafia indicada.",
+      ...(input.recipeStyle === "photo" ? [] : ["Textos literais entre aspas devem ser reproduzidos em portugues com a grafia indicada."]),
       "Priorize legibilidade em telas pequenas, hierarquia clara e margens seguras para cortes responsivos.",
       "Nao inclua logotipos nem marcas-d'agua.",
       "",

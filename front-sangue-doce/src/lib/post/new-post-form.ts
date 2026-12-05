@@ -254,6 +254,15 @@ export async function uploadAdminPostCoverImage(postId: string, file: File): Pro
   return upload.coverUrl;
 }
 
+export async function publishAdminPostDraft(postId: string): Promise<Post> {
+  const response = await fetch(`/api/admin/posts/${postId}`, { method: "POST" });
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(error?.message ?? "Nao foi possivel publicar a materia.");
+  }
+  return (await response.json()) as Post;
+}
+
 export async function uploadAdminPostContentImage(postId: string, file: File): Promise<string> {
   const formData = new FormData();
   formData.append("postId", postId);

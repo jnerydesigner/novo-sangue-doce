@@ -362,6 +362,7 @@ model Recipe {
   featured           Boolean             @default(false)
   readingMinutes     Int                 @default(5) @map("reading_minutes")
   coverImageUrl      String?             @map("cover_image_url")
+  thumbnailImageUrl  String?             @map("thumbnail_image_url")
   coverImageAlt      String?             @map("cover_image_alt")
   metaTitle          String?             @map("meta_title")
   metaDescription    String?             @map("meta_description") @db.Text
@@ -818,8 +819,23 @@ model ShortLink {
   visits    Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at")
   locations ShortLinkLocation[]
+  advertisements Advertisement[]
 
   @@map("short_links")
+}
+
+model Advertisement {
+  id          String    @id @default(uuid()) @db.Uuid
+  placement   String    @unique
+  title       String
+  description String
+  imageUrl    String?   @map("image_url")
+  buttonText  String    @default("Saiba mais") @map("button_text")
+  active      Boolean   @default(true)
+  shortLinkId String    @map("short_link_id") @db.Uuid
+  shortLink   ShortLink @relation(fields: [shortLinkId], references: [id], onDelete: Restrict)
+
+  @@map("advertisements")
 }
 
 model ShortLinkLocation {

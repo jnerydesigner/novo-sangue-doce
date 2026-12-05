@@ -190,11 +190,14 @@ export class UploadsService {
     });
     const coverUrl = uploadedObject.url;
 
-    if (publicPost.coverImageUrl && publicPost.coverImageUrl !== coverUrl) {
-      await this.removePreviousUploadedObject(publicPost.coverImageUrl);
-    }
-
     await this.postRepository.updatePostCoverImage(postId, coverUrl);
+
+    if (publicPost.coverImageUrl && publicPost.coverImageUrl !== coverUrl) {
+      const references = await this.prisma.post.count({
+        where: { coverImageUrl: publicPost.coverImageUrl },
+      });
+      if (references === 0) await this.removePreviousUploadedObject(publicPost.coverImageUrl);
+    }
 
     return {
       coverUrl,
@@ -255,15 +258,22 @@ export class UploadsService {
     const recipe = await this.prisma.recipe.findUnique({ where: { id: recipeId } });
     if (!recipe) throw new NotFoundException("Recipe not found.");
     const imageBuffer = await this.convertToPostPng(file);
+    const thumbnail = await this.imageService.recipeThumbnail(imageBuffer);
+    const key = this.createRecipeCoverName({ recipeId, slug: recipe.slug });
     const uploaded = await this.awsS3Service.uploadObject({
       buffer: imageBuffer,
       contentType: "image/png",
-      key: this.createRecipeCoverName({ recipeId, slug: recipe.slug }),
+      key,
     });
-    if (recipe.coverImageUrl && recipe.coverImageUrl !== uploaded.url) {
-      await this.removePreviousUploadedObject(recipe.coverImageUrl);
+    let thumbnailKey: string | undefined;
+    try {
+      const small = await this.awsS3Service.uploadObject({ buffer: thumbnail, contentType: "image/webp", key: key.replace(/\.png$/, ".webp") });
+      thumbnailKey = small.key;
+      await this.prisma.recipe.update({ where: { id: recipeId }, data: { coverImageUrl: uploaded.url, thumbnailImageUrl: small.url } });
+    } catch (error) {
+      await Promise.allSettled([this.awsS3Service.deleteObject(uploaded.key), ...(thumbnailKey ? [this.awsS3Service.deleteObject(thumbnailKey)] : [])]);
+      throw error;
     }
-    await this.prisma.recipe.update({ where: { id: recipeId }, data: { coverImageUrl: uploaded.url } });
     return { coverUrl: uploaded.url, bucket: uploaded.bucket, objectName: uploaded.key };
   }
 
@@ -358,7 +368,7 @@ export class UploadsService {
   }
 
   private createPostCoverName({ postId, slug }: { postId: string; slug: string }): string {
-    return `${this.publicPrefix}/posts/${this.slugify(slug)}/cover-${postId}.png`;
+    return `${this.publicPrefix}/posts/${this.slugify(slug)}/cover-${postId}-${randomUUID()}.png`;
   }
 
   private createPostImageName({ postId, slug }: { postId: string; slug: string }): string {
@@ -366,7 +376,7 @@ export class UploadsService {
   }
 
   private createRecipeCoverName({ recipeId, slug }: { recipeId: string; slug: string }) {
-    return `${this.publicPrefix}/recipes/${this.slugify(slug)}/cover-${recipeId}.png`;
+    return `${this.publicPrefix}/recipes/${this.slugify(slug)}/cover-${recipeId}-${randomUUID()}.png`;
   }
 
   private createRecipeImageName({ recipeId, slug }: { recipeId: string; slug: string }) {

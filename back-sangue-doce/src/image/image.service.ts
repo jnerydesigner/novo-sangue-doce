@@ -3,6 +3,9 @@ import sharp from "sharp";
 
 @Injectable()
 export class ImageService {
+  async recipeThumbnail(buffer: Buffer): Promise<Buffer> {
+    return sharp(buffer).rotate().resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+  }
   metadata(buffer: Buffer) {
     return sharp(buffer).metadata();
   }

@@ -27,6 +27,7 @@ import { SocialPublicationsModule } from "./social-publications/social-publicati
 import { UploadsModule } from "./uploads/uploads.module";
 import { UsersModule } from "./users/users.module";
 import { ShortLinksModule } from "./short-links/short-links.module";
+import { AdvertisementsModule } from "./advertisements/advertisements.module";
 
 @Global()
 @Module({
@@ -74,6 +75,7 @@ import { ShortLinksModule } from "./short-links/short-links.module";
     SocialPublicationsModule,
     FoodsModule,
     ShortLinksModule,
+    AdvertisementsModule,
   ],
   controllers: [],
   providers: [

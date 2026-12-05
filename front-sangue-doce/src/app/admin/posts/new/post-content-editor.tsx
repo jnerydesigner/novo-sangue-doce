@@ -168,7 +168,18 @@ export function PostContentEditor({
       : initialBlocks,
   );
 
-  const postBlocks = useMemo(() => blocks.map(toPostBlock), [blocks]);
+  const postBlocks = useMemo(
+    () => blocks.flatMap<PostContentBlock>((block) => {
+      const postBlock = toPostBlock(block);
+      if (postBlock.type !== "paragraph") return [postBlock];
+
+      const paragraphs = postBlock.content.split(/\r\n|\r|\n/).map((line) => line.trim()).filter(Boolean);
+      return paragraphs.length
+        ? paragraphs.map((content) => ({ ...postBlock, content }))
+        : [postBlock];
+    }),
+    [blocks],
+  );
   const serializedContent = useMemo(() => JSON.stringify(postBlocks), [postBlocks]);
   const readingMinutes = useMemo(() => calculateReadingMinutes(postBlocks), [postBlocks]);
 
@@ -488,7 +499,7 @@ function BlockFields({
         block.type === "quote" ? "font-serif italic" : ""
       }`}
       onChange={(event) => updateBlock(block.key, { content: event.target.value })}
-      placeholder="Conteudo"
+      placeholder={block.type === "paragraph" ? "Escreva ou cole o texto. Cada linha sera um paragrafo." : "Conteudo"}
       value={block.content}
     />
   );

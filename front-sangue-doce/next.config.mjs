@@ -86,7 +86,7 @@ const nextConfig = {
         pathname: "/cloud/social_medias/thumb/posts/**",
         protocol: s3Url.protocol.replace(":", ""),
       },
-      ...["/social-publications/posts/**", "/local/social-publications/posts/**", "/cloud/social-publications/posts/**"].map((pathname) => ({
+      ...["/social-publications/posts/**", "/local/social-publications/posts/**", "/cloud/social-publications/posts/**", "/social-publications/recipes/**", "/local/social-publications/recipes/**", "/cloud/social-publications/recipes/**", "/cloud/social_medias/thumb/recipes/**"].map((pathname) => ({
         hostname: s3Url.hostname,
         pathname,
         protocol: s3Url.protocol.replace(":", ""),

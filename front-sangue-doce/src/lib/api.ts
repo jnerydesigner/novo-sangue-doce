@@ -351,6 +351,7 @@ export type Recipe = {
   featured: boolean;
   readingMinutes: number;
   coverImageUrl: string;
+  thumbnailImageUrl?: string | null;
   coverImageAlt?: string | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
@@ -973,6 +974,11 @@ export const api = {
       }),
   },
   postBanners: {
+    generateRecipe: (recipeId: string, style: "infographic" | "photo", params: AuthenticatedApiParams) =>
+      apiFetch<{ jobId: string; recipeId: string; status: "queued" }>(
+        `/post-banners/recipes/${recipeId}/generate`,
+        { headers: { Authorization: `Bearer ${params.accessToken}` }, method: "POST", body: { style } },
+      ),
     generate: (postId: string, params: AuthenticatedApiParams) =>
       apiFetch<{ jobId: string; postId: string; status: "queued" }>(
         `/post-banners/posts/${postId}/generate`,
