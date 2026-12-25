@@ -1,15 +1,15 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 const API_URL =
   process.env.INTERNAL_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3011";
 
 export async function GET(request: NextRequest) {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(cookieStore);
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Sessao expirada." }, { status: 401 });
   }
 
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const response = await fetch(`${API_URL}/measurements/reports/monthly.pdf?${searchParams}`, {
     cache: "no-store",
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      ...credentials,
     },
   });
 

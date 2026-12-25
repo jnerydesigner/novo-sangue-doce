@@ -1,0 +1,130 @@
+name: Deploy to VPS
+
+on:
+  workflow_call:
+    inputs:
+      component:
+        required: true
+        type: string
+    secrets:
+      ANTHROPIC_API_KEY:
+        required: false
+      AWS_ACCESS_KEY_ID:
+        required: false
+      AWS_SECRET_ACCESS_KEY:
+        required: false
+      BETTER_AUTH_SECRET:
+        required: false
+      JWT_SECRET:
+        required: false
+      LINKEDIN_ACCESS_TOKEN:
+        required: false
+      LINKEDIN_AUTHOR_URN:
+        required: false
+      OPENAI_API_KEY:
+        required: false
+      RESEND_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.component }} to VPS
+    runs-on: [self-hosted, Linux, X64]
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
+      (inputs.component == 'backend' || inputs.component == 'frontend')
+    concurrency:
+      group: sangue-doce-production-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout deployment files
+        uses: actions/checkout@v5
+
+      - name: Sync stack and deployment environment
+        env:
+          VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/sangue-doce' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_S3_REGION: ${{ vars.AWS_S3_REGION }}
+          AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
+          LLM_IMAGE_MODEL: ${{ vars.LLM_IMAGE_MODEL }}
+          LLM_IMAGE_QUALITY: ${{ vars.LLM_IMAGE_QUALITY }}
+          LLM_IMAGE_TIMEOUT_MS: ${{ vars.LLM_IMAGE_TIMEOUT_MS }}
+          LLM_TEXT_MODEL: ${{ vars.LLM_TEXT_MODEL }}
+          LLM_TEXT_TIMEOUT_MS: ${{ vars.LLM_TEXT_TIMEOUT_MS }}
+          LINKEDIN_API_VERSION: ${{ vars.LINKEDIN_API_VERSION }}
+          PATH_TO_UPLOADS: ${{ vars.PATH_TO_UPLOADS }}
+          PATH_TO_UPLOADS_MEDIA: ${{ vars.PATH_TO_UPLOADS_MEDIA }}
+          NEXT_PUBLIC_AWS_S3_PUBLIC_URL: ${{ vars.NEXT_PUBLIC_AWS_S3_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          install -m 644 docker-compose.portainer.yaml "$VPS_APP_DIR/docker-compose.portainer.yaml"
+          export DEPLOY_ENV_FILE="$VPS_APP_DIR/.env.stack.portainer"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["DEPLOY_ENV_FILE"])
+          lines = path.read_text().splitlines() if path.exists() else []
+          updates = {
+              key: value
+              for key, value in os.environ.items()
+              if key in {
+                  "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LINKEDIN_ACCESS_TOKEN",
+                  "LINKEDIN_AUTHOR_URN", "RESEND_API_KEY", "JWT_SECRET", "BETTER_AUTH_SECRET",
+                  "AWS_ACCESS_KEY_ID",
+                  "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "AWS_S3_REGION", "AWS_S3_BUCKET",
+                  "LLM_IMAGE_MODEL", "LLM_IMAGE_QUALITY", "LLM_IMAGE_TIMEOUT_MS",
+                  "LLM_TEXT_MODEL", "LLM_TEXT_TIMEOUT_MS", "LINKEDIN_API_VERSION",
+                  "PATH_TO_UPLOADS", "PATH_TO_UPLOADS_MEDIA", "NEXT_PUBLIC_AWS_S3_PUBLIC_URL",
+              } and value
+          }
+          found = set()
+          output = []
+          for line in lines:
+              key = line.split("=", 1)[0] if "=" in line else ""
+              if key in updates:
+                  output.append(f"{key}={updates[key]}")
+                  found.add(key)
+              else:
+                  output.append(line)
+          output.extend(f"{key}={value}" for key, value in updates.items() if key not in found)
+          path.write_text("\n".join(output) + "\n")
+          PY
+          chmod 600 "$DEPLOY_ENV_FILE"
+
+      - name: Deploy selected services
+        env:
+          VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/sangue-doce' }}
+          COMPONENT: ${{ inputs.component }}
+        run: |
+          set -euo pipefail
+          cd "$VPS_APP_DIR"
+          compose() {
+            docker compose --env-file .env.stack.portainer -f docker-compose.portainer.yaml "$@"
+          }
+          compose config >/dev/null
+          if [ "$COMPONENT" = frontend ]; then
+            compose pull frontend
+            compose up -d --no-deps --force-recreate --wait frontend
+          else
+            compose pull backend recipe-importer smart
+            compose up -d --wait postgres minio redis
+            compose up -d --force-recreate --wait recipe-importer smart
+            # Compose runs migrate before backend via service_completed_successfully.
+            compose up -d --force-recreate --wait backend
+          fi
+          docker image prune -f

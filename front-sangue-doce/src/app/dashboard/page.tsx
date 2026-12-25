@@ -16,9 +16,9 @@ import { getGlucoseStage } from "./glucose-stage";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const { accessToken, profile: userData } = await getCurrentAuth();
+  const { credentials, profile: userData } = await getCurrentAuth();
 
-  if (!accessToken || !userData) {
+  if (!credentials || !userData) {
     redirect("/login");
   }
 
@@ -29,11 +29,11 @@ export default async function DashboardPage() {
   const today = new Date();
   const [monthlyReport, recentReadings] = await Promise.all([
     api.measurements.monthlyReport({
-      accessToken,
+      credentials,
       year: today.getFullYear(),
       month: today.getMonth() + 1,
     }),
-    api.measurements.today({ accessToken, timeZone: "America/Manaus" }).catch(() => []),
+    api.measurements.today({ credentials, timeZone: "America/Manaus" }).catch(() => []),
   ]);
 
   const dashboardData = mapDashboardData({ monthlyReport });

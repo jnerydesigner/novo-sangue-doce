@@ -1,12 +1,12 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api, type SocialNetwork } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(await cookies());
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   }
 
@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     };
 
     return NextResponse.json(
-      await api.socialPublications.schedule((await params).id, body, { accessToken }),
+      await api.socialPublications.schedule((await params).id, body, { credentials }),
     );
   } catch (error) {
     return NextResponse.json(

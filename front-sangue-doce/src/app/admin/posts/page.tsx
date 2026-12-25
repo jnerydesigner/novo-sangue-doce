@@ -7,9 +7,9 @@ import { PostsTable } from "./posts-table";
 export const dynamic = "force-dynamic";
 
 export default async function AdminPostsPage() {
-  const { accessToken, profile } = await requireAdmin();
+  const { credentials, profile } = await requireAdmin();
   const posts = await api.posts.adminList({
-    accessToken,
+    credentials,
     limit: 50,
   });
 

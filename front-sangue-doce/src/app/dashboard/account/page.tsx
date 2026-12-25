@@ -11,9 +11,9 @@ import { ProfileForm } from "./profile-form";
 export const dynamic = "force-dynamic";
 
 export default async function AccountPage() {
-  const { accessToken, profile: userData } = await getCurrentAuth();
+  const { credentials, profile: userData } = await getCurrentAuth();
 
-  if (!accessToken || !userData) {
+  if (!credentials || !userData) {
     redirect("/login");
   }
 
@@ -21,7 +21,7 @@ export default async function AccountPage() {
     redirect("/dashboard/account/password");
   }
 
-  const authorProfile = await api.authors.me({ accessToken }).catch(() => null);
+  const authorProfile = await api.authors.me({ credentials }).catch(() => null);
 
   return (
     <main className="dashboard-shell bg-paper text-ink">

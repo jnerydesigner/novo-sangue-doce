@@ -1,7 +1,7 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api, type UpdateAuthorProfilePayload } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 function getErrorMessage(error: unknown) {
   if (!(error instanceof Error)) {
@@ -25,16 +25,16 @@ function getErrorMessage(error: unknown) {
 
 export async function PATCH(request: Request) {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(cookieStore);
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   }
 
   const payload = (await request.json()) as UpdateAuthorProfilePayload;
 
   try {
-    const author = await api.authors.updateMe(payload, { accessToken });
+    const author = await api.authors.updateMe(payload, { credentials });
 
     return NextResponse.json(author);
   } catch (error) {
