@@ -9,10 +9,10 @@ import { RecentReadings } from "../components/recent-readings";
 export const dynamic = "force-dynamic";
 
 export default async function GlucosePage() {
-  const { accessToken, profile } = await requireDashboardUser();
+  const { credentials, profile } = await requireDashboardUser();
   const recentReadings = await api.measurements
     .today({
-      accessToken,
+      credentials,
       timeZone: "America/Manaus",
     })
     .catch(() => []);

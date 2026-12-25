@@ -1,0 +1,36 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/back-sangue-doce"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: America/Manaus
+    open-pull-requests-limit: 3
+    groups:
+      back-rotina:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      back-seguranca:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: npm
+    directory: "/front-sangue-doce"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: America/Manaus
+    open-pull-requests-limit: 3
+    groups:
+      front-rotina:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      front-seguranca:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

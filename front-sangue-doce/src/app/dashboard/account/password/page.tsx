@@ -7,9 +7,9 @@ import { PasswordSetupForm } from "./password-setup-form";
 export const dynamic = "force-dynamic";
 
 export default async function PasswordSetupPage() {
-  const { accessToken, profile: userData } = await getCurrentAuth();
+  const { credentials, profile: userData } = await getCurrentAuth();
 
-  if (!accessToken || !userData) {
+  if (!credentials || !userData) {
     redirect("/login");
   }
 

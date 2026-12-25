@@ -1,19 +1,7 @@
 export const AUTH_COOKIE_NAME = "sangue_doce_token";
 
 const authCookieSecure = process.env.AUTH_COOKIE_SECURE === "true";
-const defaultSessionMaxAge = 60 * 60 * 8;
 const legacySessionMaxAge = 60 * 60 * 24 * 7;
-const rememberedSessionMaxAge = 60 * 60 * 24 * 30;
-
-export function getAuthCookieOptions(rememberMe = false) {
-  return {
-    httpOnly: true,
-    maxAge: rememberMe ? rememberedSessionMaxAge : defaultSessionMaxAge,
-    path: "/",
-    sameSite: "lax",
-    secure: authCookieSecure,
-  } as const;
-}
 
 export const authCookieOptions = {
   httpOnly: true,
@@ -21,4 +9,13 @@ export const authCookieOptions = {
   path: "/",
   sameSite: "lax",
   secure: authCookieSecure,
+} as const;
+
+export const GOOGLE_PROOF_COOKIE = "sangue_doce_google_proof";
+export const googleProofCookieOptions = {
+  httpOnly: true,
+  sameSite: "lax",
+  secure: authCookieSecure || process.env.NODE_ENV === "production",
+  path: "/api/auth/google",
+  maxAge: 300,
 } as const;

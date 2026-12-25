@@ -1,7 +1,7 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api, type CreateRecipePayload } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 function message(error: unknown) {
   if (!(error instanceof Error)) return "Nao foi possivel salvar a receita.";
@@ -16,12 +16,12 @@ function message(error: unknown) {
 }
 
 export async function POST(request: Request) {
-  const token = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+  const token = getBackendAuth(await cookies());
   if (!token) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   try {
     return NextResponse.json(
       await api.recipes.create((await request.json()) as CreateRecipePayload, {
-        accessToken: token,
+        credentials: token,
       }),
     );
   } catch (error) {
