@@ -35,8 +35,8 @@ const config: Config = {
         blue: "#2E80C2",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Arial", "sans-serif"],
-        serif: ["var(--font-sans)", "Arial", "sans-serif"],
+        sans: ["var(--font-roboto)", "Arial", "sans-serif"],
+        serif: ["var(--font-roboto)", "Arial", "sans-serif"],
       },
       boxShadow: {
         editorial: "0 14px 28px -24px rgba(13, 30, 50, 0.55)",

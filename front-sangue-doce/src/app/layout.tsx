@@ -17,7 +17,7 @@ import "./globals.css";
 const roboto = Roboto({
   subsets: ["latin"],
   weight: ["300", "400", "500", "700"],
-  variable: "--font-sans",
+  variable: "--font-roboto",
   display: "swap",
 });
 
