@@ -39,12 +39,14 @@ export class AuthPrismaRepository implements AuthRepository {
     });
   }
 
-  async consumeEmailCode(id: string): Promise<void> {
-    await this.prisma.emailLoginCode.update({
-      where: { id },
+  async consumeEmailCode(id: string): Promise<boolean> {
+    const { count } = await this.prisma.emailLoginCode.updateMany({
+      where: { id, consumedAt: null, expiresAt: { gt: new Date() } },
       data: {
         consumedAt: new Date(),
       },
     });
+
+    return count === 1;
   }
 }

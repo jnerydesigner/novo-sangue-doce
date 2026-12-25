@@ -38,25 +38,16 @@ export class AuthService {
   ) {}
 
   async validateUser(email: string, password: string): Promise<{ access_token: string } | null> {
+    const user = await this.authenticatePassword(email, password);
+
+    return user ? { access_token: await this.signJwt(this.createJwtPayload(user)) } : null;
+  }
+
+  async authenticatePassword(email: string, password: string): Promise<UserEntity | null> {
     const user = await this.userRepository.findByEmailWithPassword(email);
+    const valid = user && (await verifyScryptPassword(password, user.getPasswordHash()));
 
-    if (!user) {
-      return null;
-    }
-
-    const passwordMatches = await verifyScryptPassword(password, user.getPasswordHash());
-
-    if (!passwordMatches) {
-      return null;
-    }
-
-    const payload = this.createJwtPayload(user);
-
-    const access_token = await this.signJwt(payload);
-
-    return {
-      access_token,
-    };
+    return valid ? user : null;
   }
 
   async validateGoogleUser(profile: GoogleProfileUser): Promise<GoogleAuthUser> {
@@ -85,15 +76,13 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    const access_token = await this.signJwt(this.createJwtPayload(user));
-
-    return { access_token };
+    return { id: user.toPublic().id };
   }
 
   async updateProfile(
     currentUser: JwtPayload,
     updateProfileDto: UpdateProfileDto,
-  ): Promise<{ access_token: string; profile: JwtPayload }> {
+  ): Promise<{ access_token?: string; profile: JwtPayload }> {
     const payload = this.parseUpdateProfile(updateProfileDto);
     const user = await this.userRepository.updateProfile(currentUser.sub, {
       name: payload.name,
@@ -101,13 +90,17 @@ export class AuthService {
       diabetesType: payload.diabetesType,
     });
     const profile = this.createJwtPayload(user);
-    const access_token = await this.signJwt(profile);
+    const access_token = currentUser?.sessionAuthenticated ? undefined : await this.signJwt(profile);
 
     return { access_token, profile };
   }
 
   async getProfile(currentUser: JwtPayload): Promise<JwtPayload> {
-    const user = await this.userRepository.findById(currentUser.sub);
+    return this.getProfileById(currentUser.sub);
+  }
+
+  async getProfileById(userId: string): Promise<JwtPayload> {
+    const user = await this.userRepository.findById(userId);
 
     if (!user) {
       throw new UnauthorizedException();
@@ -119,7 +112,7 @@ export class AuthService {
   async setInitialPassword(
     currentUser: JwtPayload,
     setPasswordDto: SetPasswordDto,
-  ): Promise<{ access_token: string; profile: JwtPayload }> {
+  ): Promise<{ access_token?: string; profile: JwtPayload }> {
     const user = await this.userRepository.findById(currentUser.sub);
 
     if (!user) {
@@ -136,7 +129,7 @@ export class AuthService {
   async changePassword(
     currentUser: JwtPayload,
     setPasswordDto: SetPasswordDto,
-  ): Promise<{ access_token: string; profile: JwtPayload }> {
+  ): Promise<{ access_token?: string; profile: JwtPayload }> {
     const user = await this.userRepository.findById(currentUser.sub);
 
     if (!user) {
@@ -146,9 +139,9 @@ export class AuthService {
     return this.updateAuthenticatedUserPassword(currentUser, setPasswordDto);
   }
 
-  async createSession(user: UserEntity): Promise<{ access_token: string; profile: JwtPayload }> {
+  async createSession(user: UserEntity, currentUser?: JwtPayload): Promise<{ access_token?: string; profile: JwtPayload }> {
     const profile = this.createJwtPayload(user);
-    const access_token = await this.signJwt(profile);
+    const access_token = currentUser?.sessionAuthenticated ? undefined : await this.signJwt(profile);
 
     return { access_token, profile };
   }
@@ -183,6 +176,11 @@ export class AuthService {
   async verifyEmailLoginCode(
     verifyEmailLoginCodeDto: VerifyEmailLoginCodeDto,
   ): Promise<{ access_token: string }> {
+    const user = await this.authenticateEmailCode(verifyEmailLoginCodeDto);
+    return this.validateSessionUser(user);
+  }
+
+  async authenticateEmailCode(verifyEmailLoginCodeDto: VerifyEmailLoginCodeDto): Promise<UserEntity> {
     const payload = this.parseVerifyEmailLoginCode(verifyEmailLoginCodeDto);
     const user = await this.userRepository.findByEmail(payload.email);
 
@@ -205,9 +203,11 @@ export class AuthService {
       throw new UnauthorizedException("Codigo invalido ou expirado.");
     }
 
-    await this.authRepository.consumeEmailCode(loginCode.id);
+    if (!(await this.authRepository.consumeEmailCode(loginCode.id))) {
+      throw new UnauthorizedException("Codigo invalido ou expirado.");
+    }
 
-    return this.validateSessionUser(user);
+    return user;
   }
 
   private compareEasyCode(plainCode: string, hashedCode: string): boolean {
@@ -230,7 +230,7 @@ export class AuthService {
     return { access_token };
   }
 
-  private createJwtPayload(userEntity: UserEntity): JwtPayload {
+  createJwtPayload(userEntity: UserEntity): JwtPayload {
     const user = userEntity.toPublic();
 
     return {
@@ -255,14 +255,14 @@ export class AuthService {
   private async updateAuthenticatedUserPassword(
     currentUser: JwtPayload,
     setPasswordDto: SetPasswordDto,
-  ): Promise<{ access_token: string; profile: JwtPayload }> {
+  ): Promise<{ access_token?: string; profile: JwtPayload }> {
     const payload = this.parseSetPassword(setPasswordDto);
     const updatedUser = await this.userRepository.updatePasswordHash(
       currentUser.sub,
       await hashPasswordWithScrypt(payload.password),
     );
     const profile = this.createJwtPayload(updatedUser);
-    const access_token = await this.signJwt(profile);
+    const access_token = currentUser?.sessionAuthenticated ? undefined : await this.signJwt(profile);
 
     return { access_token, profile };
   }

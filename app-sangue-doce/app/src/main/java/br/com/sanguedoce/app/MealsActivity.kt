@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -125,20 +124,10 @@ private enum class MealsDestination {
     Create
 }
 
-class MealsActivity : ComponentActivity() {
+class MealsActivity : AuthenticatedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureSangueDoceSystemBars()
-
-        val token = AuthSession.getToken(this)
-
-        if (token == null) {
-            startActivity(Intent(this, LoginActivity::class.java))
-            finish()
-            return
-        }
-
-        RetrofitClient.setToken(token)
 
         setContent {
             MaterialTheme {
