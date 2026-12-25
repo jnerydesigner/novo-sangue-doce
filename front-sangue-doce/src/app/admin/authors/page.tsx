@@ -8,10 +8,10 @@ import { AuthorCreateForm } from "./author-create-form";
 export const dynamic = "force-dynamic";
 
 export default async function AdminAuthorsPage() {
-  const { accessToken, profile } = await requireAdmin();
+  const { credentials, profile } = await requireAdmin();
   const [authors, users] = await Promise.all([
-    api.authors.list({ accessToken }),
-    api.users.list({ accessToken }),
+    api.authors.list({ credentials }),
+    api.users.list({ credentials }),
   ]);
   const authorUserIds = new Set(authors.map((author) => author.userId));
   const availableUsers = users.filter((user) => !authorUserIds.has(user.id));

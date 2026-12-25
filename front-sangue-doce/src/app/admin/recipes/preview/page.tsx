@@ -12,9 +12,9 @@ export default async function RecipePreviewPage({
 }: {
   searchParams: Promise<{ id?: string }>;
 }) {
-  const { accessToken, profile } = await requireAdmin();
+  const { credentials, profile } = await requireAdmin();
   const { id } = await searchParams;
-  const recipe = id ? await api.recipes.get(id, { accessToken }).catch(() => null) : null;
+  const recipe = id ? await api.recipes.get(id, { credentials }).catch(() => null) : null;
   if (!recipe) notFound();
 
   return (
