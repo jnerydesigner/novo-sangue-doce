@@ -1,6 +1,6 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 const API_URL =
   process.env.INTERNAL_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3011";
@@ -24,16 +24,16 @@ function getErrorMessage(error: unknown) {
 }
 
 export async function POST(request: Request) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(await cookies());
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   }
 
   try {
     const response = await fetch(`${API_URL}/uploads/institutional-publications/image`, {
       body: await request.formData(),
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { ...credentials },
       method: "POST",
     });
 

@@ -6,8 +6,8 @@ import { SocialPublicationCards } from "./social-publication-cards";
 export const dynamic = "force-dynamic";
 
 export default async function SocialPublicationsPage() {
-  const { accessToken, profile } = await requireAdmin();
-  const publications = await api.socialPublications.list({ accessToken, limit: 24 });
+  const { credentials, profile } = await requireAdmin();
+  const publications = await api.socialPublications.list({ credentials, limit: 24 });
 
   return (
     <AdminShell

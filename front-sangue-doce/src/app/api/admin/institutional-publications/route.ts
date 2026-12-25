@@ -1,18 +1,18 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 export async function GET(request: Request) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
-  if (!accessToken) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
+  const credentials = getBackendAuth(await cookies());
+  if (!credentials) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
 
   const { searchParams } = new URL(request.url);
 
   try {
     return NextResponse.json(
       await api.institutionalPublications.list({
-        accessToken,
+        credentials,
         page: Number(searchParams.get("page") ?? "1"),
         limit: Number(searchParams.get("limit") ?? "20"),
       }),
@@ -26,12 +26,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
-  if (!accessToken) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
+  const credentials = getBackendAuth(await cookies());
+  if (!credentials) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
 
   try {
     return NextResponse.json(
-      await api.institutionalPublications.create(await request.json(), { accessToken }),
+      await api.institutionalPublications.create(await request.json(), { credentials }),
       { status: 201 },
     );
   } catch (error) {

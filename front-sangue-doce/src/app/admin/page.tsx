@@ -61,13 +61,13 @@ function getMeasurementTime(value?: string) {
 }
 
 export default async function AdminPage() {
-  const { accessToken, profile } = await requireAdmin();
+  const { credentials, profile } = await requireAdmin();
   const today = new Date();
   const [author, monthlyReport] = await Promise.all([
-    api.authors.me({ accessToken }).catch(() => null),
+    api.authors.me({ credentials }).catch(() => null),
     api.measurements
       .monthlyReport({
-        accessToken,
+        credentials,
         year: today.getFullYear(),
         month: today.getMonth() + 1,
       })

@@ -1,8 +1,9 @@
 "use server";
 
+import { getBackendAuth } from "@/lib/backend-auth";
+
 import { cookies } from "next/headers";
 import { api, type Measurement, type MeasurementNoteType } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 type CreateMeasurementState = {
   error?: string;
@@ -46,9 +47,9 @@ function getErrorMessage(error: unknown) {
 
 export async function createMeasurementAction(formData: FormData): Promise<CreateMeasurementState> {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(cookieStore);
 
-  if (!accessToken) {
+  if (!credentials) {
     return {
       error: "Entre para registrar uma leitura.",
       ok: false,
@@ -86,7 +87,7 @@ export async function createMeasurementAction(formData: FormData): Promise<Creat
         noteType: noteType || undefined,
         timeZone: timeZone || undefined,
       },
-      { accessToken },
+      { credentials },
     );
 
     return { measurement, ok: true };

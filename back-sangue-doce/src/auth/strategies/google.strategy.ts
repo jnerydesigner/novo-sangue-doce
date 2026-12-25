@@ -22,8 +22,8 @@ export class GoogleStrategy extends PassportStrategy(Strategy, "google") {
   ): Promise<void> {
     const email = profile.emails?.[0]?.value;
 
-    if (!email) {
-      done(new UnauthorizedException("Google account has no e-mail."), false);
+    if (!email || profile._json.email_verified !== true) {
+      done(new UnauthorizedException("Google account has no verified e-mail."), false);
       return;
     }
 

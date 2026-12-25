@@ -154,7 +154,7 @@ export class UploadsService {
     }
 
     const updatedUser = await this.userRepository.updateAvatarUrl(publicUser.id, avatarUrl);
-    const session = await this.authService.createSession(updatedUser);
+    const session = await this.authService.createSession(updatedUser, currentUser);
 
     return {
       ...session,

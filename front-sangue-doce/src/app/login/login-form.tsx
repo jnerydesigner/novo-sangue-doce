@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const googleAuthEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
-const googleAuthUrl = `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3011"}/auth/google`;
+const googleAuthUrl = "/api/auth/google/start";
 
 function getErrorMessage(error: unknown) {
   if (!(error instanceof Error)) {

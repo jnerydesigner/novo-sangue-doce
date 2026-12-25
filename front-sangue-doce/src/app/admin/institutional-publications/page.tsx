@@ -6,8 +6,8 @@ import { InstitutionalPublicationManager } from "./publication-manager";
 export const dynamic = "force-dynamic";
 
 export default async function InstitutionalPublicationsPage() {
-  const { accessToken, profile } = await requireAdmin();
-  const publications = await api.institutionalPublications.list({ accessToken, limit: 20 });
+  const { credentials, profile } = await requireAdmin();
+  const publications = await api.institutionalPublications.list({ credentials, limit: 20 });
 
   return (
     <AdminShell
