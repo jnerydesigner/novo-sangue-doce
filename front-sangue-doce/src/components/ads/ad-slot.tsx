@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AidexxAd } from "./aidexx-ad";
 import { HostingerAd } from "./hostinger-ad";
 
@@ -27,6 +27,8 @@ type AdSlotProps = {
 type WindowWithAds = Window & {
   adsbygoogle?: unknown[];
 };
+
+type Advertisement = { title: string; description: string; imageUrl: string | null; buttonText: string; shortLink: { code: string } };
 
 const adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? "ca-pub-1600331961556195";
 
@@ -61,9 +63,23 @@ const adHeights: Record<AdPlacement, string> = {
 };
 
 export function AdSlot({ className = "", placement, ownAd }: AdSlotProps) {
+  const [result, setResult] = useState<{ placement: string; ad: Advertisement } | null>(null);
+  const advertisement = result?.placement === placement ? result.ad : null;
   const slot = adSlots[placement];
   const showOwnAd = Boolean(ownAd && !slot);
   const showPlaceholder = process.env.NODE_ENV !== "production" && !slot;
+
+  useEffect(() => {
+    if (slot) return;
+    const controller = new AbortController();
+    fetch(`/api/advertisements/${encodeURIComponent(placement)}`, { cache: "no-store", signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((ad: Advertisement | null) => {
+        if (ad && /^[A-Za-z0-9_-]{11}$/.test(ad.shortLink?.code)) setResult({ placement, ad });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [placement, slot]);
 
   useEffect(() => {
     if (!slot) {
@@ -79,19 +95,28 @@ export function AdSlot({ className = "", placement, ownAd }: AdSlotProps) {
     }
   }, [slot]);
 
-  if (!slot && !showPlaceholder && !showOwnAd) {
-    return null;
+  if (!slot && !showPlaceholder && !showOwnAd && !advertisement) {
+    return <div aria-hidden="true" className={`my-10 min-h-[250px] ${className}`} />;
   }
 
   return (
     <aside
       aria-label="Publicidade"
-      className={`not-prose my-10 overflow-hidden rounded-lg border border-line bg-surface ${className}`}
+      className={`not-prose my-10 overflow-hidden rounded-lg border border-line bg-surface ${!slot && !showOwnAd ? "min-h-[250px]" : ""} ${className}`}
     >
       <div className="border-b border-line px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
         Publicidade
       </div>
-      {showOwnAd ? (
+      {advertisement && !slot ? (
+        <a href={`/l/${advertisement.shortLink.code}`} target="_blank" rel="sponsored noopener noreferrer" className="flex min-h-[180px] flex-col gap-5 bg-navy p-6 text-white sm:flex-row sm:items-center">
+          {advertisement.imageUrl && /^https?:\/\//i.test(advertisement.imageUrl) && <img src={advertisement.imageUrl} alt="" className="h-32 w-full rounded object-cover sm:w-48" />}
+          <span className="flex flex-1 flex-col items-start gap-2">
+            <span className="font-serif text-2xl">{advertisement.title}</span>
+            <span className="text-sm">{advertisement.description}</span>
+            <span className="mt-2 rounded bg-white px-5 py-3 text-sm font-semibold text-navy">{advertisement.buttonText} ↗</span>
+          </span>
+        </a>
+      ) : showOwnAd ? (
         ownAd === "hostinger" ? <HostingerAd /> : <AidexxAd />
       ) : <div className={`grid place-items-center px-3 py-4 ${adHeights[placement]}`}>
         {slot ? (

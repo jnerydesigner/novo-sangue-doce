@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,7 +62,7 @@ private val Ink = Color(0xFF1D2D44)
 private val MutedText = Color(0xFF5D6B7A)
 private const val AddReadingLogTag = "AddReadingActivity"
 
-class AddReadingActivity : ComponentActivity() {
+class AddReadingActivity : AuthenticatedActivity() {
 
     companion object {
         const val EXTRA_EDIT_MODE = "extra_edit_mode"

@@ -1,16 +1,16 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
-  if (!accessToken) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
+  const credentials = getBackendAuth(await cookies());
+  if (!credentials) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
 
   try {
     return NextResponse.json(
       await api.institutionalPublications.update((await params).id, await request.json(), {
-        accessToken,
+        credentials,
       }),
     );
   } catch (error) {

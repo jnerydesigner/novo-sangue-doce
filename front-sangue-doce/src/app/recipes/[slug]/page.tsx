@@ -7,7 +7,7 @@ import { PostContentBlocks } from "@/components/articles/post-content-blocks";
 import { PublicSiteHeader } from "@/components/home/public-site-header";
 import { SiteFooter } from "@/components/home/site-footer";
 import { JsonLd } from "@/components/json-ld";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatPostDate } from "@/lib/posts";
 import { resolvePublicImageUrl } from "@/lib/public-image-url";
 import { difficultyLabels, formatIngredient, isoDuration, totalRecipeMinutes } from "@/lib/recipes";
@@ -16,7 +16,10 @@ import { SITE_NAME, SITE_URL, truncateMetaTitle } from "@/lib/seo";
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const recipe = await api.recipes.getBySlug((await params).slug).catch(() => null);
+  const recipe = await api.recipes.getBySlug((await params).slug).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
   if (!recipe) return {};
   const post = recipe;
   const url = `${SITE_URL}/recipes/${post.slug}`;
@@ -38,7 +41,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function RecipePage({ params }: Props) {
-  const recipe = await api.recipes.getBySlug((await params).slug).catch(() => null);
+  const recipe = await api.recipes.getBySlug((await params).slug).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
   if (!recipe) notFound();
   const post = recipe;
   const image = resolvePublicImageUrl(post.coverImageUrl);
@@ -122,7 +128,7 @@ export default async function RecipePage({ params }: Props) {
           <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-xl bg-subtle">
             <Image
               alt={post.coverImageAlt ?? post.title}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
               fetchPriority="high"
               height={720}
               priority

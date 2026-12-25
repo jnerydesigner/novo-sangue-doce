@@ -1,12 +1,12 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 export async function GET(request: Request) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(await cookies());
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   }
 
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
   try {
     const publications = await api.socialPublications.list({
-      accessToken,
+      credentials,
       page: Number(searchParams.get("page") ?? "1"),
       limit: Number(searchParams.get("limit") ?? "24"),
     });
@@ -32,12 +32,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
-  if (!accessToken) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
+  const credentials = getBackendAuth(await cookies());
+  if (!credentials) return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
 
   try {
     const body = await request.json();
-    return NextResponse.json(await api.socialPublications.generate(body, { accessToken }), {
+    return NextResponse.json(await api.socialPublications.generate(body, { credentials }), {
       status: 202,
     });
   } catch (error) {

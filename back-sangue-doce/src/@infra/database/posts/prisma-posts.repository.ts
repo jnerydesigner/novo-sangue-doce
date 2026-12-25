@@ -104,7 +104,6 @@ export class PrismaPostsRepository implements PostRepository {
             ...(current.parentPostId
               ? {
                   slug: current.slug,
-                  title: current.title,
                   publishedAt: null,
                 }
               : {}),
@@ -408,9 +407,24 @@ export class PrismaPostsRepository implements PostRepository {
       const draft = await tx.post.findUnique({ where: { id: draftId } });
       if (!draft?.parentPostId) throw new PostRelationNotFoundError();
 
+      const current = await tx.post.findUnique({ where: { id: draft.parentPostId } });
+      if (!current) throw new PostRelationNotFoundError();
+      const slug = draft.title === current.title ? current.slug : draft.title
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9\s-]/g, "")
+        .replace(/\s+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "");
+      if (!slug) throw new PostRelationNotFoundError();
+
       const original = await tx.post.update({
         where: { id: draft.parentPostId },
         data: {
+          title: draft.title,
+          slug,
           excerpt: draft.excerpt,
           standfirst: draft.standfirst,
           content: draft.content as Prisma.InputJsonValue,

@@ -17,6 +17,7 @@ import type {
   RecipeInstruction,
 } from "@/lib/api";
 import { CoverImageField } from "../../posts/new/cover-image-field";
+import { getAdminPostBannerJob } from "@/lib/post/new-post-form";
 import { PostContentEditor } from "../../posts/new/post-content-editor";
 
 const fieldClass =
@@ -51,8 +52,12 @@ export function RecipeForm({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const bannerDialogRef = useRef<HTMLDialogElement>(null);
   const post = initialRecipe;
   const [title, setTitle] = useState(post?.title ?? "");
+  const [recipeId, setRecipeId] = useState(post?.id ?? "");
+  const [bannerStatus, setBannerStatus] = useState<"idle" | "saving" | "queued" | "processing" | "error">("idle");
+  const [bannerMessage, setBannerMessage] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState(post?.coverImageUrl ?? "/no-image.png");
   const [coverPreviewUrl, setCoverPreviewUrl] = useState(post?.coverImageUrl ?? "/no-image.png");
   const [coverImageAlt, setCoverImageAlt] = useState(post?.coverImageAlt ?? "");
@@ -181,14 +186,14 @@ export function RecipeForm({
     };
   }
 
-  async function save(form: HTMLFormElement, status: PostStatus) {
+  async function save(form: HTMLFormElement, status: PostStatus, navigate = true): Promise<Recipe | null> {
     setBusy(status);
     setMessage(null);
     try {
       const response = await fetch(
-        initialRecipe ? `/api/admin/recipes/${initialRecipe.id}` : "/api/admin/recipes",
+        recipeId ? `/api/admin/recipes/${recipeId}` : "/api/admin/recipes",
         {
-          method: initialRecipe ? "PATCH" : "POST",
+          method: recipeId ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildPayload(form, status)),
         },
@@ -202,6 +207,7 @@ export function RecipeForm({
           result && "message" in result ? result.message : "Nao foi possivel salvar a receita.",
         );
       const recipe = result as Recipe;
+      setRecipeId(recipe.id);
       if (coverFile) {
         const uploadData = new FormData();
         uploadData.append("recipeId", recipe.id);
@@ -224,17 +230,59 @@ export function RecipeForm({
         setCoverFile(null);
         setCoverFileName("");
       }
-      const message = status === "PUBLISHED" ? "Receita publicada." : "Rascunho salvo.";
-      setMessage(message);
-      toast.success(message);
-      router.replace(`/admin/recipes/new?id=${recipe.id}`);
-      router.refresh();
+      if (navigate) {
+        const message = status === "PUBLISHED" ? "Receita publicada." : "Rascunho salvo.";
+        setMessage(message);
+        toast.success(message);
+        router.replace(`/admin/recipes/new?id=${recipe.id}`);
+        router.refresh();
+      }
+      return recipe;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Nao foi possivel salvar a receita.";
       setMessage(message);
       toast.error(message);
+      return null;
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function generateBanner(style: "infographic" | "photo") {
+    bannerDialogRef.current?.close();
+    if (!formRef.current) return;
+    setBannerStatus("saving");
+    setBannerMessage("");
+    try {
+      const recipe = await save(formRef.current, post?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT", false);
+      if (!recipe) throw new Error("Preencha e salve os dados obrigatorios da receita antes de gerar o banner.");
+      const response = await fetch("/api/admin/post-banners", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipeId: recipe.id, style }) });
+      const result = await response.json() as { jobId?: string; message?: string };
+      if (!response.ok || !result.jobId) throw new Error(result.message ?? "Nao foi possivel gerar o banner.");
+      setBannerStatus("queued");
+      for (;;) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        const job = await getAdminPostBannerJob(result.jobId);
+        if (job.status === "processing") setBannerStatus("processing");
+        if (job.status === "failed") throw new Error(job.message ?? "Nao foi possivel gerar o banner.");
+        if (job.status === "completed") {
+          if (!job.result?.coverImageUrl) throw new Error("O banner foi gerado sem uma imagem.");
+          setCoverImageUrl(job.result.coverImageUrl);
+          setCoverPreviewUrl(job.result.coverImageUrl);
+          setCoverImageAlt(job.result.coverImageAlt ?? "");
+          setCoverFile(null);
+          setCoverFileName("");
+          setBannerStatus("idle");
+          setBannerMessage("Banner gerado e salvo na receita.");
+          toast.success("Banner gerado e salvo na receita.");
+          return;
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Nao foi possivel gerar o banner.";
+      setBannerStatus("error");
+      setBannerMessage(message);
+      toast.error(message);
     }
   }
 
@@ -354,7 +402,9 @@ export function RecipeForm({
           <CoverImageField
             altText={coverImageAlt}
             fileName={coverFileName}
-            generationStatus="idle"
+            generationStatus={bannerStatus}
+            generationMessage={bannerMessage}
+            onGenerateImage={() => bannerDialogRef.current?.showModal()}
             imageUrl={coverPreviewUrl}
             onAltTextChange={setCoverImageAlt}
             onRemoveImage={() => {
@@ -369,6 +419,22 @@ export function RecipeForm({
               setCoverPreviewUrl(URL.createObjectURL(file));
             }}
           />
+          <p className="mt-2 text-sm text-muted">A imagem completa aparece na receita; uma miniatura da mesma imagem aparece nos cards.</p>
+          <dialog ref={bannerDialogRef} aria-labelledby="recipe-banner-title" className="w-[min(92vw,32rem)] rounded-xl border border-line bg-card p-6 text-ink shadow-editorial backdrop:bg-black/50">
+            <h2 id="recipe-banner-title" className="font-serif text-2xl font-bold">Como deseja gerar a imagem?</h2>
+            <p className="mt-2 text-sm text-inkSoft">Escolha o estilo para a capa da receita.</p>
+            <div className="mt-5 grid gap-3">
+              <button type="button" onClick={() => void generateBanner("infographic")} className="rounded-lg border border-lineStrong bg-paper p-4 text-left transition hover:bg-paper2">
+                <span className="block font-bold">Gerar infográfico</span>
+                <span className="mt-1 block text-sm text-inkSoft">Ilustração do prato com informações da receita.</span>
+              </button>
+              <button type="button" onClick={() => void generateBanner("photo")} className="rounded-lg border border-lineStrong bg-paper p-4 text-left transition hover:bg-paper2">
+                <span className="block font-bold">Gerar foto do prato</span>
+                <span className="mt-1 block text-sm text-inkSoft">Imagem culinária realista, sem textos.</span>
+              </button>
+            </div>
+            <button type="button" onClick={() => bannerDialogRef.current?.close()} className="mt-5 rounded-lg border border-lineStrong px-4 py-2 text-sm font-bold text-inkSoft">Cancelar</button>
+          </dialog>
         </div>
         <fieldset className="md:col-span-2">
           <legend className="mb-2 text-sm font-bold text-inkSoft">Tags</legend>

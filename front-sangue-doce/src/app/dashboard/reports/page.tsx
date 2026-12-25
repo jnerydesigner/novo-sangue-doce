@@ -104,9 +104,9 @@ function getMeasurementForColumn(measurements: Measurement[], column: ReportColu
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const query = (await searchParams) ?? {};
-  const { accessToken, profile: userData } = await getCurrentAuth();
+  const { credentials, profile: userData } = await getCurrentAuth();
 
-  if (!accessToken || !userData) {
+  if (!credentials || !userData) {
     redirect("/login");
   }
 
@@ -122,12 +122,12 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const reportQuery =
     queryStartDate && queryEndDate
       ? {
-          accessToken,
+          credentials,
           endDate: queryEndDate,
           startDate: queryStartDate,
         }
       : {
-          accessToken,
+          credentials,
           month: selectedMonth,
           year: selectedYear,
         };

@@ -14,7 +14,7 @@ WORKDIR /app
 RUN corepack enable
 
 ARG NEXT_PUBLIC_API_URL=http://localhost:3011
-ARG NEXT_PUBLIC_SITE_URL=http://localhost:3010
+ARG NEXT_PUBLIC_SITE_URL=https://sanguedoce.com.br
 ARG NEXT_IMAGE_UNOPTIMIZED=false
 ARG NEXT_PUBLIC_MINIO_PUBLIC_URL=http://localhost:9610
 ARG NEXT_PUBLIC_MINIO_PUBLIC_PATH=/sangue-doce/public

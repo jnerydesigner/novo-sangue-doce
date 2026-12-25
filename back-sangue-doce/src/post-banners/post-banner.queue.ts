@@ -4,10 +4,13 @@ import type { Queue } from "bullmq";
 
 export const POST_BANNER_QUEUE = "post-banner";
 export const GENERATE_POST_BANNER_JOB = "generate-post-banner";
+export type RecipeBannerStyle = "infographic" | "photo";
 
 export type PostBannerJobData = {
   postId: string;
   requestedBy: string;
+  recipeId?: string;
+  recipeStyle?: RecipeBannerStyle;
 };
 
 @Injectable()

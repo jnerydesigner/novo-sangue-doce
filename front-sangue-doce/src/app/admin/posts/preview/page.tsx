@@ -12,9 +12,9 @@ type AdminPostPreviewPageProps = {
 };
 
 export default async function AdminPostPreviewPage({ searchParams }: AdminPostPreviewPageProps) {
-  const { accessToken, profile } = await requireAdmin();
+  const { credentials, profile } = await requireAdmin();
   const { id } = await searchParams;
-  const post = id ? await api.posts.get(id, { accessToken }).catch(() => null) : null;
+  const post = id ? await api.posts.get(id, { credentials }).catch(() => null) : null;
 
   return (
     <AdminShell

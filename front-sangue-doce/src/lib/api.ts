@@ -1,3 +1,5 @@
+import type { BackendAuth } from "./backend-auth";
+
 const API_URL =
   process.env.INTERNAL_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3011";
 
@@ -39,9 +41,6 @@ export type LoginPayload = {
   rememberMe?: boolean;
 };
 
-export type LoginResponse = {
-  access_token: string;
-};
 
 export type RequestEmailLoginCodePayload = {
   email: string;
@@ -156,7 +155,7 @@ export type CreateMeasurementPayload = {
 };
 
 type AuthenticatedApiParams = {
-  accessToken: string;
+  credentials: BackendAuth;
 };
 
 export type MonthlyMeasurementReportDay = {
@@ -351,6 +350,7 @@ export type Recipe = {
   featured: boolean;
   readingMinutes: number;
   coverImageUrl: string;
+  thumbnailImageUrl?: string | null;
   coverImageAlt?: string | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
@@ -494,6 +494,13 @@ export type InstitutionalPublicationPayload = {
   imageUrl: string;
 };
 
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     cache: "no-store",
@@ -508,7 +515,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   if (!response.ok) {
     const message = await response.text();
 
-    throw new Error(message || `Erro ${response.status} ao chamar a API.`);
+    throw new ApiError(response.status, message || `Erro ${response.status} ao chamar a API.`);
   }
 
   return response.json() as Promise<T>;
@@ -516,39 +523,29 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
 export const api = {
   auth: {
-    login: (payload: LoginPayload) =>
-      apiFetch<LoginResponse>("/auth/login", {
-        method: "POST",
-        body: payload,
-      }),
     requestEmailCode: (payload: RequestEmailLoginCodePayload) =>
       apiFetch<{ ok: true }>("/auth/email-code/request", {
         method: "POST",
         body: payload,
       }),
-    verifyEmailCode: (payload: VerifyEmailLoginCodePayload) =>
-      apiFetch<LoginResponse>("/auth/email-code/verify", {
-        method: "POST",
-        body: payload,
-      }),
-    profile: (accessToken: string) =>
+    profile: (credentials: BackendAuth) =>
       apiFetch<AuthProfile>("/auth/profile", {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          ...credentials,
         },
       }),
-    updateProfile: (payload: UpdateProfilePayload, accessToken: string) =>
-      apiFetch<{ access_token: string; profile: AuthProfile }>("/auth/profile", {
+    updateProfile: (payload: UpdateProfilePayload, credentials: BackendAuth) =>
+      apiFetch<{ access_token?: string; profile: AuthProfile }>("/auth/profile", {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          ...credentials,
         },
         method: "PATCH",
         body: payload,
       }),
-    setPassword: (payload: SetPasswordPayload, accessToken: string) =>
-      apiFetch<{ access_token: string; profile: AuthProfile }>("/auth/password", {
+    setPassword: (payload: SetPasswordPayload, credentials: BackendAuth) =>
+      apiFetch<{ access_token?: string; profile: AuthProfile }>("/auth/password", {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          ...credentials,
         },
         method: "PATCH",
         body: payload,
@@ -563,38 +560,38 @@ export const api = {
     list: (params: AuthenticatedApiParams) =>
       apiFetch<User[]>("/users", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
     get: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<User>(`/users/${id}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
     getEmail: (email: string, params: AuthenticatedApiParams) =>
       apiFetch<User>(`/users/search?email=${encodeURIComponent(email)}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
   },
   invites: {
     list: (params: AuthenticatedApiParams) =>
       apiFetch<PendingInvite[]>("/invites", {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
       }),
     resend: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<PendingInvite>(`/invites/${id}/resend`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
       }),
   },
   measurements: {
     create: (payload: CreateMeasurementPayload, params: AuthenticatedApiParams) =>
       apiFetch<Measurement>("/measurements", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "POST",
         body: payload,
@@ -614,14 +611,14 @@ export const api = {
 
       return apiFetch<Measurement[]>(`/measurements${query ? `?${query}` : ""}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       });
     },
     get: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<Measurement>(`/measurements/${id}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
     today: (params: AuthenticatedApiParams & { timeZone?: string }) => {
@@ -635,7 +632,7 @@ export const api = {
 
       return apiFetch<Measurement[]>(`/measurements/today${query ? `?${query}` : ""}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       });
     },
@@ -669,7 +666,7 @@ export const api = {
         `/measurements/reports/monthly?${searchParams.toString()}`,
         {
           headers: {
-            Authorization: `Bearer ${params.accessToken}`,
+            ...params.credentials,
           },
         },
       );
@@ -694,7 +691,7 @@ export const api = {
     create: (payload: CreatePostPayload, params: AuthenticatedApiParams) =>
       apiFetch<Post>("/posts", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "POST",
         body: payload,
@@ -714,32 +711,32 @@ export const api = {
 
       return apiFetch<PaginatedResponse<Post>>(`/posts/admin${query ? `?${query}` : ""}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       });
     },
     update: (id: string, payload: CreatePostPayload, params: AuthenticatedApiParams) =>
       apiFetch<Post>(`/posts/${id}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "PATCH",
         body: payload,
       }),
     createDraft: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<Post>(`/posts/${id}/draft`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
       }),
     publishDraft: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<Post>(`/posts/${id}/publish-draft`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
       }),
     delete: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<DeleteResponse>(`/posts/${id}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "DELETE",
       }),
@@ -747,7 +744,7 @@ export const api = {
       apiFetch<Post>(`/posts/${id}`, {
         headers: params
           ? {
-              Authorization: `Bearer ${params.accessToken}`,
+              ...params.credentials,
             }
           : undefined,
       }),
@@ -757,7 +754,7 @@ export const api = {
     createCategory: (payload: CreatePostCategoryPayload, params: AuthenticatedApiParams) =>
       apiFetch<PostCategory>("/posts/categories", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "POST",
         body: payload,
@@ -769,7 +766,7 @@ export const api = {
     ) =>
       apiFetch<PostCategory>(`/posts/categories/${id}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "PATCH",
         body: payload,
@@ -778,7 +775,7 @@ export const api = {
     createTag: (payload: CreatePostTagPayload, params: AuthenticatedApiParams) =>
       apiFetch<PostTag>("/posts/tags", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "POST",
         body: payload,
@@ -786,7 +783,7 @@ export const api = {
     updateTag: (id: string, payload: CreatePostTagPayload, params: AuthenticatedApiParams) =>
       apiFetch<PostTag>(`/posts/tags/${id}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "PATCH",
         body: payload,
@@ -806,34 +803,34 @@ export const api = {
       if (params.limit) searchParams.set("limit", String(params.limit));
       const query = searchParams.toString();
       return apiFetch<PaginatedResponse<Recipe>>(`/recipes/admin${query ? `?${query}` : ""}`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
       });
     },
     create: (payload: CreateRecipePayload, params: AuthenticatedApiParams) =>
       apiFetch<Recipe>("/recipes", {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
         body: payload,
       }),
     update: (id: string, payload: CreateRecipePayload, params: AuthenticatedApiParams) =>
       apiFetch<Recipe>(`/recipes/${id}`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "PATCH",
         body: payload,
       }),
     delete: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<DeleteResponse>(`/recipes/${id}`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "DELETE",
       }),
     get: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<Recipe>(`/recipes/${id}`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
       }),
     getBySlug: (slug: string) => apiFetch<Recipe>(`/recipes/slug/${slug}`),
     importFromUrl: (url: string, params: AuthenticatedApiParams) =>
       apiFetch<RecipeImportPreview>("/recipes/import", {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
         body: { url },
       }),
@@ -853,7 +850,7 @@ export const api = {
         linkedinImageUrn: string;
         status: "PUBLISHED";
       }>("/publish/linkedin", {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
         body: payload,
       }),
@@ -868,7 +865,7 @@ export const api = {
         instagramContainerId: string;
         status: "PUBLISHED";
       }>("/publish/instagram", {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
         body: payload,
       }),
@@ -882,14 +879,14 @@ export const api = {
 
       return apiFetch<PaginatedResponse<SocialPublication>>(
         `/social-publications/publications${query ? `?${query}` : ""}`,
-        { headers: { Authorization: `Bearer ${params.accessToken}` } },
+        { headers: { ...params.credentials } },
       );
     },
     retry: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<{ id: string; postId: string; status: SocialPublicationStatus; message: string }>(
         `/social-publications/social-publications/${id}/retry`,
         {
-          headers: { Authorization: `Bearer ${params.accessToken}` },
+          headers: { ...params.credentials },
           method: "POST",
         },
       ),
@@ -905,7 +902,7 @@ export const api = {
       apiFetch<{ id: string; postId: string; status: SocialPublicationStatus; message: string }>(
         "/social-publications/posts/social-transform",
         {
-          headers: { Authorization: `Bearer ${params.accessToken}` },
+          headers: { ...params.credentials },
           method: "POST",
           body: payload,
         },
@@ -916,7 +913,7 @@ export const api = {
       params: AuthenticatedApiParams,
     ) =>
       apiFetch<SocialPublication>(`/social-publications/social-publications/${id}`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "PATCH",
         body: payload,
       }),
@@ -926,7 +923,7 @@ export const api = {
       params: AuthenticatedApiParams,
     ) =>
       apiFetch<SocialPublication>(`/social-publications/social-publications/${id}/schedule`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
         body: payload,
       }),
@@ -940,12 +937,12 @@ export const api = {
 
       return apiFetch<PaginatedResponse<InstitutionalPublication>>(
         `/institutional-publications${query ? `?${query}` : ""}`,
-        { headers: { Authorization: `Bearer ${params.accessToken}` } },
+        { headers: { ...params.credentials } },
       );
     },
     create: (payload: InstitutionalPublicationPayload, params: AuthenticatedApiParams) =>
       apiFetch<InstitutionalPublication>("/institutional-publications", {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
         body: payload,
       }),
@@ -955,22 +952,27 @@ export const api = {
       params: AuthenticatedApiParams,
     ) =>
       apiFetch<InstitutionalPublication>(`/institutional-publications/${id}`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "PATCH",
         body: payload,
       }),
     publishLinkedin: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<InstitutionalPublication>(`/institutional-publications/${id}/publish/linkedin`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
         method: "POST",
       }),
   },
   postBanners: {
+    generateRecipe: (recipeId: string, style: "infographic" | "photo", params: AuthenticatedApiParams) =>
+      apiFetch<{ jobId: string; recipeId: string; status: "queued" }>(
+        `/post-banners/recipes/${recipeId}/generate`,
+        { headers: { ...params.credentials }, method: "POST", body: { style } },
+      ),
     generate: (postId: string, params: AuthenticatedApiParams) =>
       apiFetch<{ jobId: string; postId: string; status: "queued" }>(
         `/post-banners/posts/${postId}/generate`,
         {
-          headers: { Authorization: `Bearer ${params.accessToken}` },
+          headers: { ...params.credentials },
           method: "POST",
         },
       ),
@@ -982,20 +984,20 @@ export const api = {
         result?: { coverImageAlt: string; coverImageUrl: string; postId: string };
         message?: string;
       }>(`/post-banners/jobs/${jobId}`, {
-        headers: { Authorization: `Bearer ${params.accessToken}` },
+        headers: { ...params.credentials },
       }),
   },
   authors: {
     list: (params: AuthenticatedApiParams) =>
       apiFetch<PostAuthor[]>("/authors", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
     create: (payload: CreateAuthorPayload, params: AuthenticatedApiParams) =>
       apiFetch<PostAuthor>("/authors", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "POST",
         body: payload,
@@ -1003,13 +1005,13 @@ export const api = {
     me: (params: AuthenticatedApiParams) =>
       apiFetch<PostAuthor>("/authors/me", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
     updateMe: (payload: UpdateAuthorProfilePayload, params: AuthenticatedApiParams) =>
       apiFetch<PostAuthor>("/authors/me", {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
         method: "PATCH",
         body: payload,
@@ -1017,14 +1019,14 @@ export const api = {
     get: (id: string, params: AuthenticatedApiParams) =>
       apiFetch<PostAuthor>(`/authors/${id}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
     getBySlug: (slug: string) => apiFetch<PostAuthor>(`/authors/slug/${slug}`),
     searchByEmail: (email: string, params: AuthenticatedApiParams) =>
       apiFetch<PostAuthor>(`/authors/search?email=${encodeURIComponent(email)}`, {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          ...params.credentials,
         },
       }),
   },

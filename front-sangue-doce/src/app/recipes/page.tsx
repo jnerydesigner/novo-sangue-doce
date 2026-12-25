@@ -8,12 +8,24 @@ import { RecipeCard } from "@/components/recipes/recipe-card";
 import { api } from "@/lib/api";
 import { SITE_URL } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Receitas saudáveis",
-  description:
-    "Receitas práticas com porções, preparo e informações nutricionais para uma rotina mais consciente.",
-  alternates: { canonical: `${SITE_URL}/recipes` },
+type RecipesPageProps = {
+  searchParams: Promise<{ pagina?: string }>;
 };
+
+function parsePage(value?: string) {
+  const page = Number(value ?? 1);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+export async function generateMetadata({ searchParams }: RecipesPageProps): Promise<Metadata> {
+  const page = parsePage((await searchParams).pagina);
+  return {
+    title: page === 1 ? "Receitas saudáveis" : `Receitas saudáveis — Página ${page}`,
+    description:
+      "Receitas práticas com porções, preparo e informações nutricionais para uma rotina mais consciente.",
+    alternates: { canonical: page === 1 ? `${SITE_URL}/recipes` : `${SITE_URL}/recipes?pagina=${page}` },
+  };
+}
 
 const PER_PAGE = 9;
 const RECIPES_HERO_IMAGE_URL =
@@ -21,11 +33,8 @@ const RECIPES_HERO_IMAGE_URL =
 
 export default async function RecipesPage({
   searchParams,
-}: {
-  searchParams: Promise<{ pagina?: string }>;
-}) {
-  const value = Number((await searchParams).pagina ?? 1);
-  const requestedPage = Number.isInteger(value) && value > 0 ? value : 1;
+}: RecipesPageProps) {
+  const requestedPage = parsePage((await searchParams).pagina);
   const recipes = await api.recipes.list({ page: requestedPage, limit: PER_PAGE });
   return (
     <>
@@ -110,7 +119,7 @@ export default async function RecipesPage({
               <Link
                 aria-disabled={!recipes.meta.hasPreviousPage}
                 className="w-full rounded-lg border border-lineStrong px-4 py-2.5 text-center text-sm font-semibold aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:w-auto"
-                href={`/recipes?pagina=${Math.max(1, recipes.meta.page - 1)}`}
+                href={recipes.meta.page <= 2 ? "/recipes" : `/recipes?pagina=${recipes.meta.page - 1}`}
               >
                 Anterior
               </Link>

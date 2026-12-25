@@ -13,6 +13,7 @@ import {
   getAdminPostBannerJob,
   mapPostToDraft,
   parseInitialRelation,
+  publishAdminPostDraft,
   queueAdminPostBanner,
   saveAdminPost,
   uploadAdminPostContentImage,
@@ -32,6 +33,7 @@ export function NewPostForm({ authors, categories, initialPost, tags }: NewPostF
       authors={authors}
       categories={categories}
       initialDraft={initialDraft}
+      editingPublishedPost={Boolean(initialPost?.parentPostId)}
       key={initialDraft?.id ?? initialDraft?.savedAt ?? "empty-draft"}
       tags={tags}
     />
@@ -42,15 +44,18 @@ function NewPostFormFields({
   authors,
   categories,
   initialDraft,
+  editingPublishedPost: initiallyEditingPublishedPost,
   tags,
 }: {
   authors: PostAuthor[];
   categories: PostCategory[];
   initialDraft: DraftPostPreview | null;
+  editingPublishedPost: boolean;
   tags: PostTag[];
 }) {
+  const [editingPublishedPost, setEditingPublishedPost] = useState(initiallyEditingPublishedPost);
   const [title, setTitle] = useState(initialDraft?.title ?? "");
-  const [slug, setSlug] = useState(initialDraft?.slug ?? "");
+  const [slug, setSlug] = useState(editingPublishedPost ? createSlug(initialDraft?.title ?? "") : (initialDraft?.slug ?? ""));
   const [coverImageUrl, setCoverImageUrl] = useState(
     initialDraft?.coverImageUrl === EMPTY_COVER_IMAGE_URL
       ? ""
@@ -65,7 +70,6 @@ function NewPostFormFields({
   const [coverFileName, setCoverFileName] = useState("");
   const [selectedCoverFile, setSelectedCoverFile] = useState<File | null>(null);
   const [draftId, setDraftId] = useState(initialDraft?.id ?? "");
-  const [draftSlug, setDraftSlug] = useState(initialDraft?.slug ?? "");
   const formRef = useRef<HTMLFormElement | null>(null);
   const [currentStatus, setCurrentStatus] = useState<PostStatus>(initialDraft?.status ?? "DRAFT");
   const [readingMinutes, setReadingMinutes] = useState(initialDraft?.readingMinutes ?? 0);
@@ -145,9 +149,8 @@ function NewPostFormFields({
       title,
     });
 
-    const slugToPersist = draftSlug.includes("--draft-") ? draftSlug : nextSlug;
-    setSlug(slugToPersist);
-    draft.slug = slugToPersist;
+    setSlug(nextSlug);
+    draft.slug = nextSlug;
 
     return draft;
   }
@@ -160,8 +163,7 @@ function NewPostFormFields({
       setDraftId(post.id);
     }
     if (post?.slug) {
-      setDraftSlug(post.slug);
-      setSlug(post.slug);
+      setSlug(post.parentPostId ? createSlug(post.title) : post.slug);
     }
 
     if (post?.coverImageUrl && post.coverImageUrl !== EMPTY_COVER_IMAGE_URL) {
@@ -269,9 +271,13 @@ function NewPostFormFields({
     setSubmittingAction(status);
 
     try {
-      const post = await saveAdminPost(draft, status);
+      const post = await saveAdminPost(draft, editingPublishedPost ? "DRAFT" : status);
       const uploadedCoverUrl = await uploadCoverImage(post.id);
-      const savedPost = uploadedCoverUrl ? { ...post, coverImageUrl: uploadedCoverUrl } : post;
+      let savedPost = uploadedCoverUrl ? { ...post, coverImageUrl: uploadedCoverUrl } : post;
+      if (editingPublishedPost && status === "PUBLISHED") {
+        savedPost = await publishAdminPostDraft(post.id);
+        setEditingPublishedPost(false);
+      }
 
       savePreviewDraft(draft, savedPost);
 
