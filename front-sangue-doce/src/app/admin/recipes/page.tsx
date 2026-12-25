@@ -7,8 +7,8 @@ import { RecipesTable } from "./recipes-table";
 export const dynamic = "force-dynamic";
 
 export default async function AdminRecipesPage() {
-  const { accessToken, profile } = await requireAdmin();
-  const recipes = await api.recipes.adminList({ accessToken, limit: 50 });
+  const { credentials, profile } = await requireAdmin();
+  const recipes = await api.recipes.adminList({ credentials, limit: 50 });
 
   return (
     <AdminShell

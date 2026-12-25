@@ -68,7 +68,9 @@ import br.com.sanguedoce.app.ui.SangueDoceCard
 import br.com.sanguedoce.app.ui.SangueDoceInk
 import br.com.sanguedoce.app.ui.SangueDoceMutedText
 import br.com.sanguedoce.app.ui.componentes.SangueDoceButton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
 private const val MOCK_LOGIN_EMAIL = ""
@@ -79,7 +81,12 @@ class LoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-//        if (AuthSession.isLoggedIn(this)) { openMain(); return }
+        AuthSession.initialize(this)
+        if (AuthSession.signedIn.value) {
+            openMain()
+            return
+        }
+
         setContent {
             MaterialTheme {
                 LoginScreen(
@@ -106,7 +113,7 @@ class LoginActivity : ComponentActivity() {
     ) {
         lifecycleScope.launch {
             try {
-                val response = RetrofitClient.api.login(
+                val response = RetrofitClient.login(
                     LoginRequest(
                         email = email,
                         password = password,
@@ -114,8 +121,7 @@ class LoginActivity : ComponentActivity() {
                     )
                 )
 
-                RetrofitClient.setToken(response.accessToken)
-                AuthSession.signIn(this@LoginActivity, response.accessToken, email, rememberMe)
+                withContext(Dispatchers.IO) { AuthSession.signIn(response, rememberMe) }
                 openMain()
             } catch (error: HttpException) {
                 val message = if (error.code() == 401) {

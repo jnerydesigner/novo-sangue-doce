@@ -1,6 +1,6 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 const API_URL =
   process.env.INTERNAL_API_URL ??
@@ -28,10 +28,10 @@ function getErrorMessage(error: unknown) {
 }
 
 export async function POST(request: Request) {
-  const accessToken = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(await cookies());
   const cookieHeader = request.headers.get("cookie");
 
-  if (!accessToken && !cookieHeader) {
+  if (!credentials && !cookieHeader) {
     return NextResponse.json({ message: "Sessao expirada." }, { status: 401 });
   }
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       {
         body: formData,
         headers: {
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          ...(credentials ? { ...credentials } : {}),
           ...(cookieHeader ? { Cookie: cookieHeader } : {}),
         },
         method: "POST",

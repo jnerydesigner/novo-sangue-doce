@@ -48,9 +48,9 @@ export function SessionActivityGuard() {
       const response = await fetch("/api/auth/profile", {
         cache: "no-store",
         method: "GET",
-      });
+      }).catch(() => null);
 
-      if (response.status === 401) {
+      if (response?.status === 401) {
         await expireSession();
       }
     } finally {

@@ -1,12 +1,9 @@
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
-import { api, type UpdateProfilePayload } from "@/lib/api";
+import { NextRequest, NextResponse } from "next/server";
+import { api, ApiError, type UpdateProfilePayload } from "@/lib/api";
 import { AUTH_COOKIE_NAME, authCookieOptions } from "@/lib/auth-cookie";
-import {
-  appendSetCookieHeaders,
-  getBetterAuthSession,
-  mapBetterAuthSessionToProfile,
-} from "@/lib/better-auth-server";
+import { getBackendAuth } from "@/lib/backend-auth";
+import { appendSetCookieHeaders, renewWebSession } from "@/lib/better-auth-server";
 
 function getErrorMessage(error: unknown) {
   if (!(error instanceof Error)) {
@@ -35,47 +32,36 @@ function expiredSessionResponse() {
   return response;
 }
 
-export async function GET(request: Request) {
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
-  const betterAuthResponse = await getBetterAuthSession(request.headers.get("cookie")).catch(
-    () => null,
-  );
+export async function GET(request: NextRequest) {
+  const credentials = getBackendAuth(request.cookies);
+  if (!credentials) return expiredSessionResponse();
 
-  if (betterAuthResponse?.ok) {
-    const profile = mapBetterAuthSessionToProfile(await betterAuthResponse.json());
-
-    if (profile) {
-      const response = NextResponse.json({ ok: true, profile });
-      appendSetCookieHeaders(response.headers, betterAuthResponse.headers);
-
-      return response;
+  try {
+    const profile = await api.auth.profile(credentials);
+    const response = NextResponse.json({ ok: true, profile });
+    if ("Cookie" in credentials && request.headers.get("sec-fetch-site") !== "cross-site") {
+      const session = await renewWebSession(credentials.Cookie).catch(() => null);
+      if (session?.ok) appendSetCookieHeaders(response.headers, session.headers);
     }
+    return response;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return expiredSessionResponse();
+    return NextResponse.json(
+      { message: "Nao foi possivel consultar sua sessao." },
+      { status: 503 },
+    );
   }
-
-  if (!accessToken) {
-    return expiredSessionResponse();
-  }
-
-  const profile = await api.auth.profile(accessToken).catch(() => null);
-
-  if (!profile) {
-    return expiredSessionResponse();
-  }
-
-  return NextResponse.json({ ok: true, profile });
 }
 
 export async function PATCH(request: Request) {
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(await cookies());
 
-  if (!accessToken) {
+  if (!credentials) {
     return expiredSessionResponse();
   }
 
   const payload = (await request.json()) as UpdateProfilePayload;
-  const updateResponse = await api.auth.updateProfile(payload, accessToken).catch((error) => {
+  const updateResponse = await api.auth.updateProfile(payload, credentials).catch((error) => {
     return NextResponse.json({ message: getErrorMessage(error) }, { status: 400 });
   });
 
@@ -84,7 +70,9 @@ export async function PATCH(request: Request) {
   }
 
   const response = NextResponse.json({ ok: true, profile: updateResponse.profile });
-  response.cookies.set(AUTH_COOKIE_NAME, updateResponse.access_token, authCookieOptions);
+  if (updateResponse.access_token) {
+    response.cookies.set(AUTH_COOKIE_NAME, updateResponse.access_token, authCookieOptions);
+  }
 
   return response;
 }

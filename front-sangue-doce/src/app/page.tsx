@@ -33,12 +33,12 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const { accessToken, profile } = await getCurrentAuth();
+  const { credentials, profile } = await getCurrentAuth();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const recentReadings =
-    accessToken && profile
+    credentials && profile
       ? await api.measurements
-          .today({ accessToken, timeZone })
+          .today({ credentials, timeZone })
           .then((measurements) => measurements.slice(0, 4))
           .catch(() => [])
       : [];
