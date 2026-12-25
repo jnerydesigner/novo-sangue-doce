@@ -25,12 +25,33 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/sangue-doce-backend
-  RECIPE_IMPORTER_IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/sangue-doce-recipe-importer
-  SMART_IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/sangue-doce-smart
+  IMAGE_NAME: ${{ github.event_name == 'pull_request' && 'local' || secrets.DOCKERHUB_USERNAME }}/sangue-doce-backend
+  RECIPE_IMPORTER_IMAGE_NAME: ${{ github.event_name == 'pull_request' && 'local' || secrets.DOCKERHUB_USERNAME }}/sangue-doce-recipe-importer
+  SMART_IMAGE_NAME: ${{ github.event_name == 'pull_request' && 'local' || secrets.DOCKERHUB_USERNAME }}/sangue-doce-smart
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: back-sangue-doce
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: yarn install --frozen-lockfile
+      - run: yarn prisma:generate
+        env:
+          DATABASE_URL: postgresql://localhost:5432/ci
+      - run: yarn tsc --noEmit --incremental false
+      - run: yarn test
+
   build:
+    needs: validate
     name: Build and publish backend image
     runs-on: ubuntu-latest
     permissions:

@@ -1,3 +1,4 @@
+import type { PrismaService } from "@app/@infra/database/prisma.service";
 import type { CreateUserDto } from "@app/users/dto/create-user.dto";
 import { type UserDiabetesType, UserEntity, type UserRole } from "@app/users/entities/user.entity";
 import {
@@ -54,10 +55,12 @@ function makeRepository(): MockUserRepository {
 describe("UsersService", () => {
   let repository: MockUserRepository;
   let service: UsersService;
+  const updateMany = vi.fn<PrismaService["invite"]["updateMany"]>().mockResolvedValue({ count: 1 });
 
   beforeEach(() => {
     repository = makeRepository();
-    service = new UsersService(repository);
+    const invite: Partial<PrismaService["invite"]> = { updateMany };
+    service = new UsersService(repository, { invite } as PrismaService);
   });
 
   describe("create", () => {
@@ -103,6 +106,14 @@ describe("UsersService", () => {
         role: "USER",
       });
       expect(repository.create).toHaveBeenCalledTimes(1);
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { email: "jander@example.com", status: "PENDING" },
+        data: {
+          acceptedById: "4f3069fb-7d80-45b1-a2b4-dc2d3dbec84d",
+          acceptedAt: expect.any(Date),
+          status: "ACCEPTED",
+        },
+      });
     });
 
     it("rejects invalid payloads", async () => {
