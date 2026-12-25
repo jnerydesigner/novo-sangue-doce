@@ -1,70 +1,36 @@
 import { NextResponse } from "next/server";
 import { api, type LoginPayload } from "@/lib/api";
-import { AUTH_COOKIE_NAME, getAuthCookieOptions } from "@/lib/auth-cookie";
-import { appendSetCookieHeaders, signInWithBetterAuth } from "@/lib/better-auth-server";
-
-function getErrorMessage(error: unknown) {
-  if (!(error instanceof Error)) {
-    return "Nao foi possivel entrar.";
-  }
-
-  try {
-    const parsed = JSON.parse(error.message) as {
-      message?: string | string[];
-    };
-
-    if (Array.isArray(parsed.message)) {
-      return parsed.message.join(" ");
-    }
-
-    return parsed.message ?? error.message;
-  } catch {
-    return error.message;
-  }
-}
+import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
+import {
+  appendSetCookieHeaders,
+  getLoginDestination,
+  getResponseCookies,
+  signInWithBetterAuth,
+} from "@/lib/better-auth-server";
 
 export async function POST(request: Request) {
   const payload = (await request.json()) as LoginPayload;
-  const betterAuthResponse = await signInWithBetterAuth(
-    payload,
-    request.headers.get("origin"),
-  ).catch(() => null);
+  const session = await signInWithBetterAuth(payload, request.headers.get("origin")).catch(
+    () => null,
+  );
 
-  if (!betterAuthResponse?.ok) {
-    const message = betterAuthResponse ? await betterAuthResponse.text() : "";
-
+  if (!session?.ok) {
+    const status = session?.status === 429 ? 429 : session && session.status < 500 ? 401 : 503;
     return NextResponse.json(
-      { message: message ? getErrorMessage(new Error(message)) : "E-mail ou senha invalidos." },
-      { status: 401 },
+      { message: "Nao foi possivel entrar. Verifique suas credenciais." },
+      { status },
     );
   }
 
-  const loginResponse = await api.auth.login(payload).catch((error: unknown) => {
-    return NextResponse.json({ message: getErrorMessage(error) }, { status: 401 });
-  });
-
-  if (loginResponse instanceof NextResponse) {
-    return loginResponse;
+  const profile = await api.auth
+    .profile({ Cookie: getResponseCookies(session.headers) })
+    .catch(() => null);
+  if (!profile) {
+    return NextResponse.json({ message: "Nao foi possivel carregar sua conta." }, { status: 503 });
   }
 
-  if (!loginResponse?.access_token) {
-    return NextResponse.json({ message: "E-mail ou senha invalidos." }, { status: 401 });
-  }
-
-  const profile = await api.auth.profile(loginResponse.access_token).catch(() => null);
-  const redirectTo = profile?.passwordSetupRequired
-    ? "/dashboard/account/password"
-    : profile?.role === "ADMIN"
-      ? "/admin"
-      : "/dashboard";
-
-  const response = NextResponse.json({ ok: true, redirectTo });
-  response.cookies.set(
-    AUTH_COOKIE_NAME,
-    loginResponse.access_token,
-    getAuthCookieOptions(payload.rememberMe),
-  );
-  appendSetCookieHeaders(response.headers, betterAuthResponse.headers);
-
+  const response = NextResponse.json({ ok: true, redirectTo: getLoginDestination(profile) });
+  response.cookies.delete(AUTH_COOKIE_NAME);
+  appendSetCookieHeaders(response.headers, session.headers);
   return response;
 }

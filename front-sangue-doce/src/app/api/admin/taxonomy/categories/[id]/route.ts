@@ -1,7 +1,7 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api, type CreatePostCategoryPayload } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 type RouteContext = {
   params: Promise<{
@@ -31,9 +31,9 @@ function getErrorMessage(error: unknown) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(cookieStore);
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   }
 
@@ -41,7 +41,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   const payload = (await request.json()) as CreatePostCategoryPayload;
 
   try {
-    const category = await api.posts.updateCategory(id, payload, { accessToken });
+    const category = await api.posts.updateCategory(id, payload, { credentials });
 
     return NextResponse.json(category);
   } catch (error) {

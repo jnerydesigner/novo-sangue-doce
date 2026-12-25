@@ -1,3 +1,5 @@
+import { PrismaService } from "@app/@infra/database/prisma.service";
+import { AuthService } from "@app/auth/auth.service";
 import type { JwtPayload } from "@app/auth/types/jwt-payload.type";
 import {
   type CanActivate,
@@ -21,6 +23,8 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
+    private readonly prisma: PrismaService,
+    private readonly authService: AuthService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -36,22 +40,29 @@ export class AuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = this.extractTokenFromHeader(request);
 
-    try {
-      const payload = token
-        ? await this.jwtService.verifyAsync<JwtPayload>(token)
-        : await this.getBetterAuthPayload(request);
+    const bearer = token
+      ? await this.jwtService.verifyAsync<JwtPayload>(token).catch(() => null)
+      : null;
 
-      if (!payload) {
-        throw new UnauthorizedException();
-      }
+    if (bearer?.mobileSessionId) {
+      const session = await this.prisma.mobileSession.findFirst({
+        where: {
+          id: bearer.mobileSessionId,
+          userId: bearer.sub,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+      });
 
-      request.user = payload;
-    } catch {
-      const payload = await this.getBetterAuthPayload(request);
+      if (!session) throw new UnauthorizedException();
 
-      if (!payload) {
-        throw new UnauthorizedException();
-      }
+      request.user = {
+        ...(await this.authService.getProfileById(bearer.sub)),
+        sessionAuthenticated: true,
+      };
+    } else {
+      const payload = bearer ?? (await this.getBetterAuthPayload(request));
+      if (!payload) throw new UnauthorizedException();
 
       request.user = payload;
     }
@@ -68,28 +79,14 @@ export class AuthGuard implements CanActivate {
   private async getBetterAuthPayload(request: Request): Promise<JwtPayload | null> {
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
+      query: { disableRefresh: true },
     });
-    const user = session?.user;
 
-    if (!user?.id || !user.email) {
-      return null;
-    }
-
-    const role = user.role === "ADMIN" ? "ADMIN" : "USER";
-    const now = new Date().toISOString();
+    if (!session?.user.id) return null;
 
     return {
-      sub: user.id,
-      name: user.name ?? user.email,
-      email: user.email,
-      avatarUrl: user.avatarUrl ?? user.image ?? undefined,
-      birthDate: typeof user.birthDate === "string" ? user.birthDate : undefined,
-      diabetesType: typeof user.diabetesType === "string" ? user.diabetesType : "UNKNOWN",
-      role,
-      roles: [role],
-      passwordSetupRequired: false,
-      createdAt: user.createdAt instanceof Date ? user.createdAt.toISOString() : now,
-      updatedAt: user.updatedAt instanceof Date ? user.updatedAt.toISOString() : now,
+      ...(await this.authService.getProfileById(session.user.id)),
+      sessionAuthenticated: true,
     };
   }
 }

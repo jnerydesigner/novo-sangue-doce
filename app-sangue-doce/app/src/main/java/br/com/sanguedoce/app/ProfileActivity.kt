@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,21 +87,11 @@ import retrofit2.HttpException
 
 private const val S3_BASE_URL = "https://sangue-doce.s3.us-east-1.amazonaws.com"
 
-class ProfileActivity : ComponentActivity() {
+class ProfileActivity : AuthenticatedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureSangueDoceSystemBars()
-
-        val token = AuthSession.getToken(this)
-
-        if (token == null) {
-            startActivity(Intent(this, LoginActivity::class.java))
-            finish()
-            return
-        }
-
-        RetrofitClient.setToken(token)
 
         setContent {
             MaterialTheme {
@@ -152,10 +141,16 @@ class ProfileActivity : ComponentActivity() {
                             )
                         },
                         onLogoutClick = {
-                            AuthSession.signOut(this@ProfileActivity)
-                            RetrofitClient.clearToken()
-                            startActivity(Intent(this@ProfileActivity, LoginActivity::class.java))
-                            finish()
+                            scope.launch {
+                                val revoked = withContext(Dispatchers.IO) { RetrofitClient.logout() }
+                                if (!revoked) {
+                                    Toast.makeText(
+                                        applicationContext,
+                                        "Sessão removida do aparelho. Não foi possível revogá-la no servidor.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
                     )
 
@@ -167,16 +162,7 @@ class ProfileActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
 
-        if (!AuthSession.isLoggedIn(this)) {
-            AuthSession.signOut(this)
-            RetrofitClient.clearToken()
-            startActivity(Intent(this, LoginActivity::class.java))
-            finish()
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

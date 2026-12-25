@@ -13,17 +13,17 @@ type NewAdminPostPageProps = {
 };
 
 export default async function NewAdminPostPage({ searchParams }: NewAdminPostPageProps) {
-  const { accessToken, profile } = await requireAdmin();
+  const { credentials, profile } = await requireAdmin();
   const { id } = await searchParams;
   const [authors, categories, tags] = await Promise.all([
-    api.authors.list({ accessToken }),
+    api.authors.list({ credentials }),
     api.posts.categories(),
     api.posts.tags(),
   ]);
-  const post = id ? await api.posts.get(id, { accessToken }).catch(() => null) : null;
+  const post = id ? await api.posts.get(id, { credentials }).catch(() => null) : null;
 
   if (post?.status === "PUBLISHED") {
-    const draft = await api.posts.createDraft(post.id, { accessToken });
+    const draft = await api.posts.createDraft(post.id, { credentials });
     redirect(`/admin/posts/new?id=${draft.id}`);
   }
 

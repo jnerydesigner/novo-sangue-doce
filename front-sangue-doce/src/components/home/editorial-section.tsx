@@ -5,7 +5,9 @@ import { ArticleCard } from "./article-card";
 import { ArrowIcon } from "./icons";
 
 export async function EditorialSection() {
-  const posts = await api.posts.list({ limit: 3 });
+  const posts = await api.posts.list({ limit: 3 }).catch(() => null);
+  if (!posts) return null;
+
   const articles = posts.data.map(mapPostToArticle);
 
   if (articles.length < 3) {

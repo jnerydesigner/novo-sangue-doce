@@ -45,6 +45,8 @@ type PinoSerializedResponse = {
             "req.headers.cookie",
             "req.body.password",
             "req.body.token",
+            "req.body.refresh_token",
+            "req.body.proof",
             "res.headers.set-cookie",
           ],
           censor: "[REDACTED]",
@@ -63,7 +65,7 @@ type PinoSerializedResponse = {
             return {
               requestId: request.id ?? request.headers?.["x-request-id"],
               method: request.method,
-              url: request.url,
+              url: request.url?.startsWith("/auth/google") ? request.url.split("?")[0] : request.url,
             };
           },
           res(response: PinoSerializedResponse) {

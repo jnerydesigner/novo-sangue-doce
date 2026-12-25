@@ -2,9 +2,9 @@ import { redirect } from "next/navigation";
 import { getCurrentAuth } from "@/lib/current-auth";
 
 export async function requireAdmin() {
-  const { accessToken, profile } = await getCurrentAuth();
+  const { credentials, profile } = await getCurrentAuth();
 
-  if (!accessToken || !profile) {
+  if (!credentials || !profile) {
     redirect("/login");
   }
 
@@ -13,7 +13,7 @@ export async function requireAdmin() {
   }
 
   return {
-    accessToken,
+    credentials,
     profile,
   };
 }

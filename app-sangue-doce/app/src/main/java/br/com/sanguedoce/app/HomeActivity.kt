@@ -3,7 +3,6 @@ package br.com.sanguedoce.app
 import android.content.Intent
 import android.graphics.Paint
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
@@ -65,7 +64,7 @@ import br.com.sanguedoce.app.ui.home.HomeUiState
 import br.com.sanguedoce.app.ui.home.HomeViewModel
 import br.com.sanguedoce.app.ui.home.HomeViewModelFactory
 
-class HomeActivity : ComponentActivity() {
+class HomeActivity : AuthenticatedActivity() {
 
     private val viewModel: HomeViewModel by viewModels {
         HomeViewModelFactory(
@@ -76,19 +75,6 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureSangueDoceSystemBars()
-
-        val token = AuthSession.getToken(this)
-
-        if (token == null) {
-            startActivity(
-                Intent(this, LoginActivity::class.java)
-            )
-
-            finish()
-            return
-        }
-
-        RetrofitClient.setToken(token)
 
         setContent {
             MaterialTheme {
@@ -129,15 +115,7 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
 
-        if (!AuthSession.isLoggedIn(this)) {
-            AuthSession.signOut(this)
-            RetrofitClient.clearToken()
-            startActivity(Intent(this, LoginActivity::class.java))
-            finish()
-            return
-        }
-
-        viewModel.loadHome()
+        if (AuthSession.signedIn.value) viewModel.loadHome()
     }
 }
 

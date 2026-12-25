@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const jwtPayloadSchema = z.object({
   sub: z.string(),
+  mobileSessionId: z.uuid().optional(),
+  sessionAuthenticated: z.boolean().optional(),
   name: z.string(),
   email: z.email(),
   avatarUrl: z.string().optional(),

@@ -15,6 +15,7 @@ on:
       - "smart-sangue-doce/**"
       - "docker-compose.portainer.yaml"
       - ".github/workflows/backend-dockerhub.yml"
+      - ".github/workflows/deploy-vps.yml"
   pull_request:
     paths:
       - "back-sangue-doce/**"
@@ -22,20 +23,41 @@ on:
       - "smart-sangue-doce/**"
       - "docker-compose.portainer.yaml"
       - ".github/workflows/backend-dockerhub.yml"
+      - ".github/workflows/deploy-vps.yml"
   workflow_dispatch:
 
 env:
-  IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/sangue-doce-backend
-  RECIPE_IMPORTER_IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/sangue-doce-recipe-importer
-  SMART_IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/sangue-doce-smart
+  IMAGE_NAME: ${{ github.event_name == 'pull_request' && 'local' || secrets.DOCKERHUB_USERNAME }}/sangue-doce-backend
+  RECIPE_IMPORTER_IMAGE_NAME: ${{ github.event_name == 'pull_request' && 'local' || secrets.DOCKERHUB_USERNAME }}/sangue-doce-recipe-importer
+  SMART_IMAGE_NAME: ${{ github.event_name == 'pull_request' && 'local' || secrets.DOCKERHUB_USERNAME }}/sangue-doce-smart
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      DATABASE_URL: postgresql://localhost:5432/ci
+    defaults:
+      run:
+        working-directory: back-sangue-doce
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: yarn install --frozen-lockfile
+      - run: yarn prisma:generate
+      - run: yarn tsc --noEmit --incremental false
+      - run: yarn test
+
   build:
+    needs: validate
     name: Build and publish backend image
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
 
     steps:
       - name: Checkout
@@ -118,94 +140,20 @@ jobs:
           cache-to: type=gha,mode=max,scope=smart
 
   deploy:
-    name: Deploy backend image to VPS
-    runs-on: [self-hosted, Linux, X64]
     needs: build
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-    concurrency:
-      group: sangue-doce-production-deploy
-      cancel-in-progress: false
-
-    steps:
-      - name: Checkout deployment files
-        uses: actions/checkout@v5
-
-      - name: Sync stack and deployment environment
-        env:
-          VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/sangue-doce' }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
-          LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_REGION: ${{ vars.AWS_REGION }}
-          AWS_S3_REGION: ${{ vars.AWS_S3_REGION }}
-          AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
-          LLM_IMAGE_MODEL: ${{ vars.LLM_IMAGE_MODEL }}
-          LLM_IMAGE_QUALITY: ${{ vars.LLM_IMAGE_QUALITY }}
-          LLM_IMAGE_TIMEOUT_MS: ${{ vars.LLM_IMAGE_TIMEOUT_MS }}
-          LLM_TEXT_MODEL: ${{ vars.LLM_TEXT_MODEL }}
-          LLM_TEXT_TIMEOUT_MS: ${{ vars.LLM_TEXT_TIMEOUT_MS }}
-          LINKEDIN_API_VERSION: ${{ vars.LINKEDIN_API_VERSION }}
-          PATH_TO_UPLOADS: ${{ vars.PATH_TO_UPLOADS }}
-          PATH_TO_UPLOADS_MEDIA: ${{ vars.PATH_TO_UPLOADS_MEDIA }}
-          NEXT_PUBLIC_AWS_S3_PUBLIC_URL: ${{ vars.NEXT_PUBLIC_AWS_S3_PUBLIC_URL }}
-        run: |
-          set -euo pipefail
-          install -m 644 docker-compose.portainer.yaml "$VPS_APP_DIR/docker-compose.portainer.yaml"
-          export DEPLOY_ENV_FILE="$VPS_APP_DIR/.env.stack.portainer"
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          path = Path(os.environ["DEPLOY_ENV_FILE"])
-          lines = path.read_text().splitlines() if path.exists() else []
-          updates = {
-              key: value
-              for key, value in os.environ.items()
-              if key in {
-                  "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LINKEDIN_ACCESS_TOKEN",
-                  "LINKEDIN_AUTHOR_URN", "RESEND_API_KEY", "JWT_SECRET", "BETTER_AUTH_SECRET",
-                  "AWS_ACCESS_KEY_ID",
-                  "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "AWS_S3_REGION", "AWS_S3_BUCKET",
-                  "LLM_IMAGE_MODEL", "LLM_IMAGE_QUALITY", "LLM_IMAGE_TIMEOUT_MS",
-                  "LLM_TEXT_MODEL", "LLM_TEXT_TIMEOUT_MS", "LINKEDIN_API_VERSION",
-                  "PATH_TO_UPLOADS", "PATH_TO_UPLOADS_MEDIA", "NEXT_PUBLIC_AWS_S3_PUBLIC_URL",
-              } and value
-          }
-          found = set()
-          output = []
-          for line in lines:
-              key = line.split("=", 1)[0] if "=" in line else ""
-              if key in updates:
-                  output.append(f"{key}={updates[key]}")
-                  found.add(key)
-              else:
-                  output.append(line)
-          output.extend(f"{key}={value}" for key, value in updates.items() if key not in found)
-          path.write_text("\n".join(output) + "\n")
-          PY
-          chmod 600 "$DEPLOY_ENV_FILE"
-
-      - name: Pull and restart stack
-        env:
-          VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/sangue-doce' }}
-        run: |
-          set -euo pipefail
-          cd "$VPS_APP_DIR"
-          ENV_FILE="$VPS_APP_DIR/.env.stack.portainer"
-
-          test -r "$ENV_FILE"
-          docker compose --env-file "$ENV_FILE" -f docker-compose.portainer.yaml config >/dev/null
-
-          docker compose --env-file "$ENV_FILE" -f docker-compose.portainer.yaml pull backend frontend recipe-importer smart
-          docker compose --env-file "$ENV_FILE" -f docker-compose.portainer.yaml up -d postgres minio redis
-          docker compose --env-file "$ENV_FILE" -f docker-compose.portainer.yaml run --rm migrate
-          docker compose --env-file "$ENV_FILE" -f docker-compose.portainer.yaml up -d --force-recreate --wait recipe-importer
-          docker compose --env-file "$ENV_FILE" -f docker-compose.portainer.yaml up -d --force-recreate --wait smart
-          docker compose --env-file "$ENV_FILE" -f docker-compose.portainer.yaml up -d --force-recreate backend frontend
-          docker image prune -f
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-vps.yml
+    with:
+      component: backend
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+      LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
