@@ -10,6 +10,8 @@ export class PostBannerProcessor extends WorkerHost {
   }
 
   process(job: Job<PostBannerJobData>) {
-    return this.service.process(job.data.postId, (progress) => job.updateProgress(progress));
+    return job.data.recipeId
+      ? this.service.processRecipe(job.data.recipeId, (progress) => job.updateProgress(progress), job.data.recipeStyle)
+      : this.service.process(job.data.postId, (progress) => job.updateProgress(progress));
   }
 }

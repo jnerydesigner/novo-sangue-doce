@@ -156,6 +156,7 @@ model User {
   postAuthors      PostAuthor[]
   recipeAuthors    RecipeAuthor[]
   foodConsumptions FoodConsumption[]
+  mobileSessions   MobileSession[]
   sessions         Session[]
   accounts         Account[]
 
@@ -362,6 +363,7 @@ model Recipe {
   featured           Boolean             @default(false)
   readingMinutes     Int                 @default(5) @map("reading_minutes")
   coverImageUrl      String?             @map("cover_image_url")
+  thumbnailImageUrl  String?             @map("thumbnail_image_url")
   coverImageAlt      String?             @map("cover_image_alt")
   metaTitle          String?             @map("meta_title")
   metaDescription    String?             @map("meta_description") @db.Text
@@ -818,8 +820,23 @@ model ShortLink {
   visits    Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at")
   locations ShortLinkLocation[]
+  advertisements Advertisement[]
 
   @@map("short_links")
+}
+
+model Advertisement {
+  id          String    @id @default(uuid()) @db.Uuid
+  placement   String    @unique
+  title       String
+  description String
+  imageUrl    String?   @map("image_url")
+  buttonText  String    @default("Saiba mais") @map("button_text")
+  active      Boolean   @default(true)
+  shortLinkId String    @map("short_link_id") @db.Uuid
+  shortLink   ShortLink @relation(fields: [shortLinkId], references: [id], onDelete: Restrict)
+
+  @@map("advertisements")
 }
 
 model ShortLinkLocation {
@@ -832,4 +849,27 @@ model ShortLinkLocation {
 
   @@unique([shortLinkId, country, region])
   @@map("short_link_locations")
+}
+
+model MobileSession {
+  id        String               @id @default(uuid()) @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  expiresAt DateTime             @map("expires_at")
+  revokedAt DateTime?            @map("revoked_at")
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens    MobileRefreshToken[]
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("mobile_sessions")
+}
+
+model MobileRefreshToken {
+  hash      String        @id
+  sessionId String        @map("session_id") @db.Uuid
+  usedAt    DateTime?     @map("used_at")
+  session   MobileSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("mobile_refresh_tokens")
 }

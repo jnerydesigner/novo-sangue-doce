@@ -6,8 +6,8 @@ import { UsersList } from "./users-list";
 export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
-  const { accessToken, profile } = await requireAdmin();
-  const [users, invites] = await Promise.all([api.users.list({ accessToken }), api.invites.list({ accessToken })]);
+  const { credentials, profile } = await requireAdmin();
+  const [users, invites] = await Promise.all([api.users.list({ credentials }), api.invites.list({ credentials })]);
 
   return (
     <AdminShell

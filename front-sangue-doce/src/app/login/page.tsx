@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage() {
-  const { accessToken, profile } = await getCurrentAuth();
+  const { credentials, profile } = await getCurrentAuth();
 
-  if (accessToken && profile) {
+  if (credentials && profile) {
     redirect(profile.role === "ADMIN" ? "/admin" : "/dashboard");
   }
 

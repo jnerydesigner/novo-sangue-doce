@@ -1,8 +1,6 @@
 package br.com.sanguedoce.app.api
 
 import br.com.sanguedoce.app.model.CreateMeasurementRequest
-import br.com.sanguedoce.app.model.LoginRequest
-import br.com.sanguedoce.app.model.LoginResponse
 import br.com.sanguedoce.app.model.ProfileResponse
 import br.com.sanguedoce.app.model.CreateInviteRequest
 import br.com.sanguedoce.app.model.InviteResponse
@@ -29,11 +27,6 @@ interface ApiService {
 
     @GET("app/home")
     suspend fun getAppHome(): AppHomeResponse
-
-    @POST("auth/login")
-    suspend fun login(
-        @Body request: LoginRequest
-    ): LoginResponse
 
     @GET("auth/profile")
     suspend fun getProfile(): ProfileResponse

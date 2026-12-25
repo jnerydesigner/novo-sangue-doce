@@ -1,7 +1,7 @@
+import { getBackendAuth } from "@/lib/backend-auth";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api, type CreatePostPayload } from "@/lib/api";
-import { AUTH_COOKIE_NAME } from "@/lib/auth-cookie";
 
 function getErrorMessage(error: unknown) {
   if (!(error instanceof Error)) {
@@ -25,16 +25,16 @@ function getErrorMessage(error: unknown) {
 
 export async function POST(request: Request) {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(cookieStore);
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   }
 
   const payload = (await request.json()) as CreatePostPayload;
 
   try {
-    const post = await api.posts.create(payload, { accessToken });
+    const post = await api.posts.create(payload, { credentials });
 
     return NextResponse.json(post);
   } catch (error) {
@@ -44,9 +44,9 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const credentials = getBackendAuth(cookieStore);
 
-  if (!accessToken) {
+  if (!credentials) {
     return NextResponse.json({ message: "Nao autenticado." }, { status: 401 });
   }
 
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
   const limit = Number(searchParams.get("limit") ?? "25");
 
   try {
-    const posts = await api.posts.adminList({ accessToken, page, limit });
+    const posts = await api.posts.adminList({ credentials, page, limit });
 
     return NextResponse.json(posts);
   } catch (error) {

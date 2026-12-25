@@ -5,6 +5,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { config } from "dotenv";
 import { hashPasswordWithScrypt, verifyScryptPassword } from "./password-hash";
 
+import { webSessionPlugin } from "./web-session.plugin";
+
 config({ path: ".env" });
 
 function getDatabaseUrl() {
@@ -43,6 +45,8 @@ export const auth = betterAuth({
       },
     },
   },
+  plugins: [webSessionPlugin],
+  advanced: { useSecureCookies: process.env.NODE_ENV === "production" },
   session: {
     expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,

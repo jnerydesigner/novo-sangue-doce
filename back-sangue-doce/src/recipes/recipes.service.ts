@@ -55,10 +55,11 @@ export class RecipesService {
     const payload = this.parse(input);
     try {
       const recipe = await this.prisma.$transaction(async (tx) => {
+        const current = await tx.recipe.findUnique({ where: { id }, select: { coverImageUrl: true } });
         await tx.recipeTagRelation.deleteMany({ where: { recipeId: id } });
         return tx.recipe.update({
           where: { id },
-          data: this.toUpdateData(payload),
+          data: { ...this.toUpdateData(payload), ...(current && current.coverImageUrl !== payload.coverImageUrl ? { thumbnailImageUrl: null } : {}) },
           include: recipeInclude,
         });
       });

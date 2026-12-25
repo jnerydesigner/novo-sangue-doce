@@ -94,7 +94,14 @@ export class PostsService {
 
   async publishDraft(id: string): Promise<PublicPost> {
     if (!this.isValidUuid(id)) throw new BadRequestException("Invalid draft id.");
-    return (await this.postRepository.publishDraft(id)).toPublic();
+    try {
+      return (await this.postRepository.publishDraft(id)).toPublic();
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        throw new ConflictException("Post slug already exists.");
+      }
+      throw error;
+    }
   }
 
   async delete(id: string): Promise<void> {

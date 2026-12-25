@@ -11,10 +11,10 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
         <div className="relative aspect-[4/3] overflow-hidden bg-subtle">
           <Image
             alt={recipe.coverImageAlt ?? recipe.title}
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025] motion-reduce:transition-none"
+            className="h-full w-full object-contain"
             height={420}
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-            src={resolvePublicImageUrl(recipe.coverImageUrl)}
+            src={resolvePublicImageUrl(recipe.thumbnailImageUrl || recipe.coverImageUrl)}
             width={560}
           />
         </div>

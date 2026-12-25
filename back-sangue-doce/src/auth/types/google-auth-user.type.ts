@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const googleAuthUserSchema = z.object({
-  access_token: z.string(),
+  id: z.uuid(),
 });
 
 export type GoogleAuthUser = z.infer<typeof googleAuthUserSchema>;

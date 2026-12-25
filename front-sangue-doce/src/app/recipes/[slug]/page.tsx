@@ -128,7 +128,7 @@ export default async function RecipePage({ params }: Props) {
           <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-xl bg-subtle">
             <Image
               alt={post.coverImageAlt ?? post.title}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
               fetchPriority="high"
               height={720}
               priority

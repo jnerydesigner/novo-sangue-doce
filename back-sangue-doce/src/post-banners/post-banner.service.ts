@@ -5,9 +5,10 @@ import { PostRepository } from "@app/posts/repositories/post.repository";
 import { LlmImageGateway } from "@app/social-publications/infrastructure/gateways/llm-image.gateway";
 import { LlmTextGateway } from "@app/social-publications/infrastructure/gateways/llm-text.gateway";
 import { AwsS3Service } from "@infra/storage/aws-s3.service";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { PostBannerQueue } from "./post-banner.queue";
+import { PostBannerQueue, type RecipeBannerStyle } from "./post-banner.queue";
+import { PrismaService } from "@infra/database/prisma.service";
 
 @Injectable()
 export class PostBannerService {
@@ -20,6 +21,7 @@ export class PostBannerService {
     private readonly textGateway: LlmTextGateway,
     private readonly imageService: ImageService,
     private readonly s3: AwsS3Service,
+    private readonly prisma: PrismaService,
     config: ConfigService,
   ) {
     this.uploadsPath = (
@@ -61,6 +63,42 @@ export class PostBannerService {
       message:
         state === "failed" ? (job.failedReason ?? "Nao foi possivel gerar o banner.") : undefined,
     };
+  }
+
+  async enqueueRecipe(recipeId: string, req: AuthenticatedRequest, style: unknown = "infographic") {
+    if (style !== "infographic" && style !== "photo") throw new BadRequestException("Estilo de banner invalido.");
+    if (!(await this.prisma.recipe.findUnique({ where: { id: recipeId }, select: { id: true } }))) {
+      throw new NotFoundException("Receita nao encontrada.");
+    }
+    const job = await this.queue.enqueue({ postId: "", recipeId, recipeStyle: style, requestedBy: req.user?.sub ?? "admin" });
+    return { jobId: String(job.id), recipeId, status: "queued" as const };
+  }
+
+  async processRecipe(recipeId: string, updateProgress: (progress: number) => Promise<void>, style: RecipeBannerStyle = "infographic") {
+    const recipe = await this.prisma.recipe.findUnique({ where: { id: recipeId } });
+    if (!recipe) throw new NotFoundException("Receita nao encontrada.");
+    const content = `Ingredientes: ${JSON.stringify(recipe.ingredients)}\nPreparo: ${JSON.stringify(recipe.instructions)}`;
+    await updateProgress(15);
+    const visualDirection = style === "infographic" ? await this.textGateway.generateArticleInfographicDirection({ title: recipe.title, excerpt: recipe.excerpt, content }) : "Fotografia culinaria realista do prato pronto, baseada exclusivamente na receita.";
+    await updateProgress(35);
+    const generated = await this.imageGateway.generateArticleBanner({ title: recipe.title, excerpt: recipe.excerpt, visualDirection: `${visualDirection}\n${content}`, recipe: true, recipeStyle: style });
+    const png = await this.imageService.png(generated.image);
+    const thumbnail = await this.imageService.recipeThumbnail(png);
+    await updateProgress(70);
+    const coverImageAlt = await this.textGateway.generateImageAltText({ image: png, mimeType: "image/png", title: recipe.title });
+    const key = `${this.uploadsPath}/recipes/${recipeId}/banner-${randomUUID()}.png`;
+    const uploaded = await this.s3.uploadObject({ buffer: png, contentType: "image/png", key });
+    let thumbnailKey: string | undefined;
+    try {
+      const small = await this.s3.uploadObject({ buffer: thumbnail, contentType: "image/webp", key: key.replace(/\.png$/, ".webp") });
+      thumbnailKey = small.key;
+      await this.prisma.recipe.update({ where: { id: recipeId }, data: { coverImageUrl: uploaded.url, thumbnailImageUrl: small.url, coverImageAlt } });
+    } catch (error) {
+      await Promise.allSettled([this.s3.deleteObject(uploaded.key), ...(thumbnailKey ? [this.s3.deleteObject(thumbnailKey)] : [])]);
+      throw error;
+    }
+    await updateProgress(100);
+    return { coverImageAlt, coverImageUrl: uploaded.url, recipeId };
   }
 
   async process(postId: string, updateProgress: (progress: number) => Promise<void>) {
