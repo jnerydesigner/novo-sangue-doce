@@ -1,30 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { api } from "@/lib/api";
-import { AUTH_COOKIE_NAME, authCookieOptions } from "@/lib/auth-cookie";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3010";
+import type { AuthProfile } from "@/lib/api";
+import { AUTH_COOKIE_NAME, GOOGLE_PROOF_COOKIE, googleProofCookieOptions } from "@/lib/auth-cookie";
+import {
+  appendSetCookieHeaders,
+  completeGoogleLogin,
+  getLoginDestination,
+  SITE_URL,
+} from "@/lib/better-auth-server";
 
 export async function GET(request: NextRequest) {
-  const accessToken = request.nextUrl.searchParams.get("token");
+  const proof = request.cookies.get(GOOGLE_PROOF_COOKIE)?.value;
+  const session = proof ? await completeGoogleLogin(proof).catch(() => null) : null;
+  const result = session?.ok ? ((await session.json()) as { profile: AuthProfile }) : null;
 
-  if (!accessToken) {
-    return NextResponse.redirect(new URL("/login?error=google", siteUrl));
+  const response = NextResponse.redirect(
+    new URL(result ? getLoginDestination(result.profile) : "/login?error=google", SITE_URL),
+  );
+  response.cookies.set(GOOGLE_PROOF_COOKIE, "", { ...googleProofCookieOptions, maxAge: 0 });
+
+  if (result && session) {
+    response.cookies.delete(AUTH_COOKIE_NAME);
+    appendSetCookieHeaders(response.headers, session.headers);
   }
-
-  const profile = await api.auth.profile(accessToken).catch(() => null);
-
-  if (!profile) {
-    return NextResponse.redirect(new URL("/login?error=google", siteUrl));
-  }
-
-  const redirectTo = profile.passwordSetupRequired
-    ? "/dashboard/account/password"
-    : profile.role === "ADMIN"
-      ? "/admin"
-      : "/dashboard";
-  const response = NextResponse.redirect(new URL(redirectTo, siteUrl));
-
-  response.cookies.set(AUTH_COOKIE_NAME, accessToken, authCookieOptions);
 
   return response;
 }

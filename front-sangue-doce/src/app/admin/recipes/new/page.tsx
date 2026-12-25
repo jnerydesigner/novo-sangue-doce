@@ -10,13 +10,13 @@ export default async function RecipeEditorPage({
 }: {
   searchParams: Promise<{ id?: string }>;
 }) {
-  const { accessToken, profile } = await requireAdmin();
+  const { credentials, profile } = await requireAdmin();
   const { id } = await searchParams;
   const [authors, categories, tags, recipe] = await Promise.all([
     api.recipes.authors(),
     api.recipes.categories(),
     api.recipes.tags(),
-    id ? api.recipes.get(id, { accessToken }).catch(() => null) : Promise.resolve(null),
+    id ? api.recipes.get(id, { credentials }).catch(() => null) : Promise.resolve(null),
   ]);
   return (
     <AdminShell

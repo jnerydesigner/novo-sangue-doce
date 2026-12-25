@@ -3,7 +3,6 @@ package br.com.sanguedoce.app
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -22,17 +21,10 @@ import br.com.sanguedoce.app.ui.today.TodayViewModel
 import br.com.sanguedoce.app.ui.today.TodayViewModelFactory
 
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 
-class MainActivity : ComponentActivity() {
-    private var sessionCheckJob: Job? = null
-    private var redirectingToLogin = false
-
-
+class MainActivity : AuthenticatedActivity() {
     private val viewModel: TodayViewModel by viewModels {
         TodayViewModelFactory(
             TodayRepository(RetrofitClient.api)
@@ -42,19 +34,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureSangueDoceSystemBars()
-
-        val token = AuthSession.getToken(this)
-
-        if (token == null) {
-            startActivity(
-                Intent(this, LoginActivity::class.java)
-            )
-
-            finish()
-            return
-        }
-
-        RetrofitClient.setToken(token)
 
         setContent {
             MaterialTheme {
@@ -119,45 +98,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-
-        checkSession()
-        if(!redirectingToLogin){
-            viewModel.loadReadings()
-            startSessionChecker()
-        }
-        viewModel.loadReadings()
+        if (AuthSession.signedIn.value) viewModel.loadReadings()
     }
-
-    private fun checkSession() {
-        if (!AuthSession.isLoggedIn(this)) {
-            redirectToLogin()
-        }
-    }
-
-    private fun redirectToLogin() {
-        if (redirectingToLogin) return
-
-        redirectingToLogin = true
-
-        AuthSession.signOut(this)
-        RetrofitClient.clearToken()
-
-        startActivity(Intent(this, LoginActivity::class.java))
-        finish()
-    }
-
-    private fun startSessionChecker() {
-        sessionCheckJob?.cancel()
-
-        sessionCheckJob = lifecycleScope.launch {
-            while (isActive) {
-                delay(5 * 60 * 1000L)
-                checkSession()
-            }
-        }
-    }
-
-
-
 
 }

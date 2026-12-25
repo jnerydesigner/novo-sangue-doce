@@ -13,7 +13,7 @@ describe("AuthController", () => {
     service = {
       validateUser: vi.fn(),
     };
-    controller = new AuthController(service as AuthService);
+    controller = new AuthController(service as Partial<AuthService> as AuthService);
   });
 
   describe("login", () => {

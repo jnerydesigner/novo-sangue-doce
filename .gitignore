@@ -2,6 +2,9 @@
 node_modules/
 app/
 !smart-sangue-doce/app/
+!/app-sangue-doce/app/
+!/app-sangue-doce/app/src/main/java/br/com/sanguedoce/app/
+
 !front-sangue-doce/src/app/
 **/node_modules/
 

@@ -20,6 +20,10 @@ const currentUser: JwtPayload = {
   email: "jander@example.com",
   role: "USER",
   roles: ["USER"],
+  diabetesType: "UNKNOWN",
+  passwordSetupRequired: false,
+  createdAt: now.toISOString(),
+  updatedAt: now.toISOString(),
 };
 
 function makeUserEntity(
@@ -84,8 +88,8 @@ describe("AuthService", () => {
     service = new AuthService(
       userRepository,
       authRepository,
-      mailService as MailService,
-      jwtService as JwtService,
+      mailService as Partial<MailService> as MailService,
+      jwtService as Partial<JwtService> as JwtService,
     );
   });
 
