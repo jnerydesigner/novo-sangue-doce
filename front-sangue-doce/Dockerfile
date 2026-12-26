@@ -40,6 +40,9 @@ RUN yarn build
 
 FROM node:22-alpine AS runner
 
+ENV TZ=America/Manaus
+RUN apk add --no-cache tzdata
+
 WORKDIR /app
 
 ENV HOSTNAME=0.0.0.0

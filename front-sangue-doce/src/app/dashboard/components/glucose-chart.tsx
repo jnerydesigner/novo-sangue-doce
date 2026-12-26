@@ -1,17 +1,4 @@
-import type { Measurement, MeasurementNoteType } from "@/lib/api";
-
-const noteOrder: MeasurementNoteType[] = [
-  "FASTING_WAKE_UP", "BEFORE_BREAKFAST", "AFTER_BREAKFAST", "MORNING_RANDOM_CHECK",
-  "BEFORE_LUNCH", "AFTER_LUNCH", "AFTERNOON_RANDOM_CHECK", "BEFORE_DINNER",
-  "AFTER_DINNER", "BEFORE_SLEEP", "NIGHT_RANDOM_CHECK", "BEFORE_EXERCISE",
-  "AFTER_EXERCISE", "FEELING_UNWELL", "ROUTINE_CHECK", "DAWN_RANDOM_CHECK",
-];
-
-const scheduledTimes: Partial<Record<MeasurementNoteType, string>> = {
-  FASTING_WAKE_UP: "05h30", BEFORE_BREAKFAST: "06h", AFTER_BREAKFAST: "08h",
-  BEFORE_LUNCH: "12h", AFTER_LUNCH: "14h", BEFORE_DINNER: "18h",
-  AFTER_DINNER: "20h", BEFORE_SLEEP: "22h",
-};
+import type { Measurement } from "@/lib/api";
 
 function formatMeasurementTime(value: string) {
   const time = value.split("T")[1] ?? "";
@@ -21,21 +8,17 @@ function formatMeasurementTime(value: string) {
 }
 
 export function GlucoseChart({ measurements }: { measurements: Measurement[] }) {
-  const points = measurements
-    .filter((measurement) => measurement.noteType)
-    .sort((left, right) => {
-      const noteDifference = noteOrder.indexOf(left.noteType!) - noteOrder.indexOf(right.noteType!);
-      return noteDifference || new Date(left.measuredAt).getTime() - new Date(right.measuredAt).getTime();
-    })
+  const points = [...measurements]
+    .sort((left, right) => left.measuredAt.localeCompare(right.measuredAt))
     .map((measurement, index) => ({
       id: measurement.id,
       index,
       value: measurement.glucoseValueMgDl,
-      time: scheduledTimes[measurement.noteType!] ?? formatMeasurementTime(measurement.measuredAt),
+      time: formatMeasurementTime(measurement.measuredAt),
     }));
   const width = 560;
   const height = 150;
-  const padX = 10;
+  const padX = 24;
   const padTop = 16;
   const padBottom = 28;
   const targetLow = 70;
@@ -62,7 +45,7 @@ export function GlucoseChart({ measurements }: { measurements: Measurement[] }) 
 
   return (
     <svg
-      aria-label="Grafico de glicemia nas ultimas 24 horas"
+      aria-label="Gráfico de glicemia de hoje"
       className="mt-5 h-[150px] w-full overflow-hidden"
       preserveAspectRatio="none"
       role="img"

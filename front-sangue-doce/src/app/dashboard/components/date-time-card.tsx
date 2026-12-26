@@ -1,16 +1,19 @@
 "use client";
 
+import { dashboardZone } from "../dashboard.mapper";
 import { useEffect, useState } from "react";
 import { twMerge as tw } from "tailwind-merge";
 
 function formatDateTime(date: Date) {
   return {
     date: new Intl.DateTimeFormat("pt-BR", {
+      timeZone: dashboardZone,
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
     }).format(date),
     time: new Intl.DateTimeFormat("pt-BR", {
+      timeZone: dashboardZone,
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
@@ -42,7 +45,7 @@ export function DateTimeCard({ className }: DateTimeCardProps) {
     >
       <div className="grid gap-0.5">
         <span className="text-[12px] font-semibold text-muted">
-          Data e hora
+          Horário de Manaus
         </span>
         <span className="text-[15px] font-bold text-navy">
           {dateTime

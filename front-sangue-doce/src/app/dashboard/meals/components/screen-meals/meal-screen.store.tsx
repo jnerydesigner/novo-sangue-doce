@@ -13,57 +13,6 @@ import type { Food, MealFoodItem } from "@/types/food.type";
 import type { FoodConsumption } from "@/types/food-consumption.type";
 import type { MealType } from "@/types/meal.type";
 
-const demoFoods: Food[] = [
-  {
-    id: 1,
-    name: "Arroz integral cozido",
-    category: "Cereais e derivados",
-    carbohydratesG: 25.8,
-    proteinG: 2.6,
-    fatG: 1,
-    fiberG: 0,
-    energyKcal: 0,
-    color: "#2d78d6",
-    image: "/images/arroz-integral-cozido.webp",
-  },
-  {
-    id: 2,
-    name: "Carne patinho grelhado",
-    category: "Carnes e ovos",
-    carbohydratesG: 0,
-    proteinG: 32,
-    fatG: 8.4,
-    fiberG: 0,
-    energyKcal: 0,
-    color: "#38c994",
-    image: "/images/carne-patinho-grelhado.jpg",
-  },
-  {
-    id: 3,
-    name: "Batata doce cozida",
-    category: "Tubérculos e raízes",
-    carbohydratesG: 18.4,
-    proteinG: 1.6,
-    fatG: 0.1,
-    fiberG: 0,
-    energyKcal: 0,
-    color: "#ffb71b",
-    image: "/images/atata-doce-cozida.jpg",
-  },
-  {
-    id: 4,
-    name: "Suco de laranja natural",
-    category: "Bebidas não alcoólicas",
-    carbohydratesG: 24.96,
-    proteinG: 3.55,
-    fatG: 5.32,
-    fiberG: 0,
-    energyKcal: 0,
-    color: "#ed6396",
-    image: "/images/suco-de-laranja-natural.jpg",
-  },
-];
-
 const minimumFoodSearchLength = 3;
 
 function safeNumber(value: unknown, fallback = 0) {
@@ -161,6 +110,7 @@ type MealScreenStore = {
   setFoodSearch: (search: string) => void;
   setMealType: (mealType: MealType) => void;
   setNotes: (notes: string) => void;
+  mealsStatus: "loading" | "ready" | "error";
   todayMeals: FoodConsumption[];
   totalCarbohydratesG: number;
   addFood: (food: Food) => void;
@@ -171,13 +121,14 @@ type MealScreenStore = {
 const MealScreenContext = createContext<MealScreenStore | null>(null);
 
 export function MealScreenProvider({ children }: { children: ReactNode }) {
-  const [availableFoods, setAvailableFoods] = useState(demoFoods);
+  const [availableFoods, setAvailableFoods] = useState<Food[]>([]);
   const [items, setItems] = useState<MealFoodItem[]>([]);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [searchingFoods, setSearchingFoods] = useState(false);
   const [foodSearch, setFoodSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("Todas");
+  const [mealsStatus, setMealsStatus] = useState<"loading" | "ready" | "error">("loading");
   const [todayMeals, setTodayMeals] = useState<FoodConsumption[]>([]);
   const [mealType, setMealType] = useState<MealType>("LUNCH");
   const [notes, setNotes] = useState("");
@@ -188,19 +139,24 @@ export function MealScreenProvider({ children }: { children: ReactNode }) {
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then((data) => {
         const mapped: Food[] = data.map(mapFood);
-        if (mapped.length) {
-          setAvailableFoods(mapped);
-          setItems([]);
-        }
+        setAvailableFoods(mapped);
       })
-      .catch(() => undefined);
+      .catch(() => toast.error("Não foi possível carregar os alimentos."));
   }, []);
 
   useEffect(() => {
-    fetch("/api/food-consumptions/today")
-      .then((response) => (response.ok ? response.json() : []))
-      .then(setTodayMeals)
-      .catch(() => undefined);
+    const controller = new AbortController();
+    fetch("/api/food-consumptions/today", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((data: FoodConsumption[]) => {
+        if (!Array.isArray(data)) throw new Error("Resposta inválida");
+        setTodayMeals(current => [...current, ...data.filter(meal => !current.some(item => item.id === meal.id))]);
+        setMealsStatus("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMealsStatus("error");
+      });
+    return () => controller.abort();
   }, []);
 
   const totalCarbohydratesG = useMemo(
@@ -406,6 +362,7 @@ export function MealScreenProvider({ children }: { children: ReactNode }) {
     setMealType,
     setNotes,
     todayMeals,
+    mealsStatus,
     totalCarbohydratesG,
     updateFoodItem,
   };

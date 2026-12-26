@@ -9,6 +9,13 @@ type CreateConsumptionInput = {
   items: Array<{ foodId: number; quantity: number; unit: string; weightG?: number }>;
 };
 
+// Meal timestamps are instants, unlike the local clock stored for scheduled glucose readings.
+function todayInManaus() {
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Manaus" }).format(new Date());
+  const start = new Date(day + "T00:00:00-04:00");
+  return { start, end: new Date(start.getTime() + 86_400_000) };
+}
+
 @Injectable()
 export class FoodConsumptionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -73,10 +80,7 @@ export class FoodConsumptionsService {
   }
 
   findToday(userId: string) {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
+    const { start, end } = todayInManaus();
     return this.prisma.foodConsumption.findMany({
       where: { userId, consumedAt: { gte: start, lt: end } },
       orderBy: { consumedAt: "asc" },
@@ -86,10 +90,7 @@ export class FoodConsumptionsService {
 
   findTodayMeal(userId: string, meal: string) {
     const mealType = MealTypeEnum[meal];
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
+    const { start, end } = todayInManaus();
     return this.prisma.foodConsumption.findFirst({
       where: { userId, consumedAt: { gte: start, lt: end }, mealType },
       orderBy: { consumedAt: "asc" },

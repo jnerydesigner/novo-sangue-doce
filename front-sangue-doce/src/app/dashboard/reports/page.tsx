@@ -114,11 +114,11 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     redirect("/dashboard/account/password");
   }
 
-  const today = new Date();
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Manaus" }).format(new Date());
   const queryStartDate = query.startDate;
   const queryEndDate = query.endDate;
-  const selectedYear = getQueryNumber(query.year, today.getFullYear());
-  const selectedMonth = getQueryNumber(query.month, today.getMonth() + 1);
+  const selectedYear = getQueryNumber(query.year, Number(today.slice(0, 4)));
+  const selectedMonth = getQueryNumber(query.month, Number(today.slice(5, 7)));
   const reportQuery =
     queryStartDate && queryEndDate
       ? {
