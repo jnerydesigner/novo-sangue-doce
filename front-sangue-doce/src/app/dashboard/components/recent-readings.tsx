@@ -16,38 +16,6 @@ const contextLabels: Record<ReadingContext, string> = {
   RANDOM: "Rotina",
 };
 
-function getDateKey(measuredAt: string) {
-  return measuredAt.split("T")[0] ?? measuredAt;
-}
-
-function formatDateKey(date: Date) {
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, "0")))
-    .join("-");
-}
-
-function getDayLabel(measuredAt: string) {
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-
-  const dateKey = getDateKey(measuredAt);
-  const todayKey = formatDateKey(today);
-  const yesterdayKey = formatDateKey(yesterday);
-
-  if (dateKey === todayKey) {
-    return "Hoje";
-  }
-
-  if (dateKey === yesterdayKey) {
-    return "Ontem";
-  }
-
-  const [, month, day] = dateKey.split("-");
-
-  return day && month ? `${day}/${month}` : measuredAt;
-}
-
 function getTimeLabel(measuredAt: string) {
   const time = measuredAt.split("T")[1] ?? "";
   const [hour, minute] = time.split(":");
@@ -64,7 +32,7 @@ export function RecentReadings({ measurements }: RecentReadingsProps) {
     .sort(
       (left, right) => new Date(right.measuredAt).getTime() - new Date(left.measuredAt).getTime(),
     )
-    .slice(0, 5);
+    .slice(0, 6);
 
   return (
     <section className="rounded-lg border border-line bg-card p-[clamp(20px,3vw,28px)] shadow-editorial">
@@ -83,7 +51,7 @@ export function RecentReadings({ measurements }: RecentReadingsProps) {
                 <article className="rounded-lg border border-line bg-paper p-3" key={reading.id}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-bold text-ink">{getDayLabel(reading.measuredAt)}</p>
+                      <p className="font-bold text-ink">Hoje</p>
                       <p className="text-sm font-semibold text-muted">
                         {getTimeLabel(reading.measuredAt)}
                       </p>
@@ -127,7 +95,7 @@ export function RecentReadings({ measurements }: RecentReadingsProps) {
                   return (
                     <tr className="border-b border-line last:border-b-0" key={reading.id}>
                       <td className="px-3 py-3 font-semibold text-ink">
-                        {getDayLabel(reading.measuredAt)}
+                        Hoje
                       </td>
                       <td className="px-3 py-3 text-muted">{getTimeLabel(reading.measuredAt)}</td>
                       <td className="px-3 py-3">
@@ -163,7 +131,7 @@ export function RecentReadings({ measurements }: RecentReadingsProps) {
         </>
       ) : (
         <p className="mt-4 rounded-lg border border-line bg-paper px-4 py-5 text-sm font-semibold text-muted">
-          Nenhuma leitura registrada ainda.
+          Nenhuma leitura registrada hoje.
         </p>
       )}
     </section>

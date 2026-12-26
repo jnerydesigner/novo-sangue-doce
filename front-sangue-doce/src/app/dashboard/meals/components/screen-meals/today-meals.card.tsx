@@ -83,6 +83,7 @@ function MealDetailsModal({
             <h3 className="text-lg font-bold">{formatMealType(meal.mealType)}</h3>
             <p className="mt-1 text-sm text-[#55718f]">
               {new Date(meal.consumedAt).toLocaleString("pt-BR", {
+                timeZone: "America/Manaus",
                 dateStyle: "short",
                 timeStyle: "short",
               })}
@@ -183,7 +184,7 @@ function MealDetailsModal({
 }
 
 export function TodayMealsCard() {
-  const { deleteMeal, editMeal, todayMeals } = useMealScreen();
+  const { deleteMeal, editMeal, todayMeals, mealsStatus } = useMealScreen();
   const [selectedMeal, setSelectedMeal] = useState<FoodConsumption | null>(null);
 
   async function handleDeleteMeal(
@@ -210,7 +211,9 @@ export function TodayMealsCard() {
     <section className="mt-4 rounded-lg border border-[#c8dcec] bg-white p-5">
       <h2 className="mb-4 text-base font-bold">Refeições de hoje</h2>
 
-      {todayMeals.length === 0 ? (
+      {mealsStatus === "loading" && <p>Carregando refeições…</p>}
+      {mealsStatus === "error" && <p role="alert">Não foi possível consultar todas as refeições de hoje.</p>}
+      {todayMeals.length === 0 && mealsStatus === "ready" ? (
         <p className="text-sm text-[#55718f]">Nenhuma refeição registrada hoje.</p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -228,6 +231,7 @@ export function TodayMealsCard() {
                   <span>{formatMealType(meal.mealType)}</span>
                   <span>
                     {new Date(meal.consumedAt).toLocaleTimeString("pt-BR", {
+                      timeZone: "America/Manaus",
                       hour: "2-digit",
                       minute: "2-digit",
                     })}

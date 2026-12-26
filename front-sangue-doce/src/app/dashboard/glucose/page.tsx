@@ -1,5 +1,5 @@
 import { QuickGlucoseForm } from "@/app/admin/_lib/quick-glucose-form";
-import { api } from "@/lib/api";
+import { todayReadings } from "../dashboard.queries";
 import { requireDashboardUser } from "../_lib/require-dashboard-user";
 import { DashboardHeader } from "../components/dashboard-header";
 import { DashboardSidebar } from "../components/dashboard-sidebar";
@@ -10,12 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function GlucosePage() {
   const { credentials, profile } = await requireDashboardUser();
-  const recentReadings = await api.measurements
-    .today({
-      credentials,
-      timeZone: "America/Manaus",
-    })
-    .catch(() => []);
+  const recentReadings = await todayReadings(credentials);
 
   return (
     <main className="dashboard-shell bg-paper text-ink">
@@ -36,8 +31,16 @@ export default async function GlucosePage() {
                 triggerLabel="+ Nova leitura"
               />
             </div>
-            <GlucosePanel measurements={recentReadings} />
-            <RecentReadings measurements={recentReadings} />
+            {recentReadings ? (
+              <>
+                <GlucosePanel measurements={recentReadings} />
+                <RecentReadings measurements={recentReadings} />
+              </>
+            ) : (
+              <p role="alert" className="rounded-lg border border-line bg-card p-5 xl:col-span-2">
+                Não foi possível consultar a glicemia. Recarregue a página para tentar novamente.
+              </p>
+            )}
           </div>
         </section>
       </div>

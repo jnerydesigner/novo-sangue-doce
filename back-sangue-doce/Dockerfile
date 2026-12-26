@@ -33,6 +33,9 @@ RUN yarn install --frozen-lockfile --production --ignore-scripts \
 
 FROM node:22-alpine AS runner
 
+ENV TZ=America/Manaus
+RUN apk add --no-cache tzdata
+
 WORKDIR /app
 
 ENV NODE_ENV=production
