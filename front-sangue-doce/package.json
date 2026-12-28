@@ -30,7 +30,7 @@
     "postcss": "8.5.35",
     "shadcn": "^4.24.1",
     "tailwindcss": "4.3.5",
-    "typescript": "5.7.3"
+    "typescript": "6.0.3"
   },
   "resolutions": {
     "@hono/node-server": "1.19.17",
