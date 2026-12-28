@@ -55,7 +55,7 @@
     "dotenv": "^17.4.2",
     "handlebars": "^4.7.10",
     "minio": "^8.0.7",
-    "nestjs-pino": "^4.6.1",
+    "nestjs-pino": "^5.3.2",
     "nodemailer": "^10.1.4",
     "openai": "^6.46.0",
     "passport": "^0.7.0",
